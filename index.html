@@ -90,7 +90,7 @@
   button.btn:hover, label.btn:hover { filter: brightness(0.96); }
   /* 관리 표: 칸 너비 고정(합 1722px, 넓은 화면에선 비율대로 늘어남), 제목 2줄과 티커 칸 고정 */
   #editWrap { overflow: auto; max-height: calc(100vh - 140px); border: 1px solid var(--grid); border-radius: 8px; }
-  .edit { table-layout: fixed; width: max(100%, 1722px); }
+  .edit { table-layout: fixed; width: max(100%, 1852px); }
   .edit thead th { position: sticky; z-index: 2; background: var(--surface-1); }
   .edit thead tr:first-child th { top: 0; height: 34px; }
   .edit thead tr:nth-child(2) th { top: 34px; box-shadow: 0 1px 0 var(--axis); }
@@ -329,13 +329,13 @@
     <div id="importReport" hidden></div>
     <div id="editWrap">
       <table class="edit">
-        <colgroup><col style="width:90px"><col style="width:72px"><col style="width:210px"><col style="width:80px"><col style="width:80px"><col style="width:90px"><col style="width:120px"><col style="width:120px"><col style="width:90px"><col style="width:100px"><col style="width:110px"><col style="width:80px"><col style="width:120px"><col style="width:110px"><col style="width:140px"><col style="width:70px"><col style="width:40px"></colgroup>
+        <colgroup><col style="width:90px"><col style="width:72px"><col style="width:210px"><col style="width:80px"><col style="width:80px"><col style="width:90px"><col style="width:120px"><col style="width:120px"><col style="width:90px"><col style="width:100px"><col style="width:110px"><col style="width:80px"><col style="width:120px"><col style="width:110px"><col style="width:130px"><col style="width:140px"><col style="width:70px"><col style="width:40px"></colgroup>
         <thead id="editHead">
-          <tr><th class="grp l" colspan="4">종목</th><th class="grp" colspan="6">보유</th><th class="grp" colspan="3">배당 정보</th><th class="grp mockcol" colspan="2">모의 배당</th><th colspan="2"></th></tr>
+          <tr><th class="grp l" colspan="4">종목</th><th class="grp" colspan="6">보유</th><th class="grp" colspan="3">배당 정보</th><th class="grp mockcol" colspan="3">모의 배당</th><th colspan="2"></th></tr>
           <tr><th class="l"><button class="sortbtn" data-sort="ticker">티커</button></th><th class="l"><button class="sortbtn" data-sort="exchange">거래소</button></th><th class="l"><button class="sortbtn" data-sort="name">기업명</button></th><th class="l"><button class="sortbtn" data-sort="broker">증권사</button></th>
               <th><button class="sortbtn" data-sort="qty">수량</button></th><th><button class="sortbtn" data-sort="avg">평단(USD)</button></th><th title="수량 × 평단"><button class="sortbtn" data-sort="costTotal">매수금액(USD)</button></th><th title="수량 × 현재가"><button class="sortbtn" data-sort="valueTotal">평가금액(USD)</button></th><th title="(현재가 − 평단) ÷ 평단"><button class="sortbtn" data-sort="ret">수익률(%)</button></th><th><button class="sortbtn" data-sort="price">현재가(USD)</button></th>
               <th><button class="sortbtn" data-sort="div">주당 연배당(USD)</button></th><th title="주당 연배당 ÷ 현재가 (세전)"><button class="sortbtn" data-sort="yield">배당률(%)</button></th><th class="l"><button class="sortbtn" data-sort="freq">배당주기</button></th>
-              <th class="mockcol"><button class="sortbtn" data-sort="mockQty">모의 수량</button></th><th class="mockcol"><button class="sortbtn" data-sort="mockDiv">모의 연배당(세후)</button></th>
+              <th class="mockcol"><button class="sortbtn" data-sort="mockQty">모의 수량</button></th><th class="mockcol" title="모의 수량 × 현재가"><button class="sortbtn" data-sort="mockCost">모의 투자금액(USD)</button></th><th class="mockcol"><button class="sortbtn" data-sort="mockDiv">모의 연배당(세후)</button></th>
               <th class="l"><button class="sortbtn" data-sort="status">상태</button></th><th></th></tr>
         </thead>
         <tbody id="editRows"></tbody>
@@ -757,7 +757,7 @@ function markSort(head, st) {
 }
 const EDIT_VAL = {
   ticker: r => r.ticker, exchange: r => eff(r, "exchange"), name: r => eff(r, "name"), broker: r => r.broker, qty: r => r.qty, avg: r => r.avg,
-  price: r => eff(r, "price"), div: r => eff(r, "div"), freq: r => eff(r, "freq"), mockQty: r => r.mockQty,
+  price: r => eff(r, "price"), div: r => eff(r, "div"), freq: r => eff(r, "freq"), mockQty: r => r.mockQty, mockCost: r => { const p = eff(r, "price"); return has(r.mockQty) && r.mockQty > 0 && has(p) && p > 0 ? r.mockQty * p : null; },
   mockDiv: r => { const d = eff(r, "div"); return has(r.mockQty) && r.mockQty > 0 && has(d) ? r.mockQty * d * keep() : null; },
   status: r => ({ hold: 0, watch: 1, amb: 2 })[rowStatus(r)],
   costTotal: r => has(r.qty) && r.qty > 0 && has(r.avg) && r.avg > 0 ? r.qty * r.avg : null,
@@ -999,8 +999,9 @@ function renderEdit() {
       return cell;
     }).join("");
     const dv = eff(r, "div"), md = has(r.mockQty) && r.mockQty > 0 && has(dv) ? r.mockQty * dv * k : null;
-    return `<tr>${cells}<td class="mockcol">${md !== null ? usd(md) : "−"}</td><td class="l"><span class="pill ${pc}">${pl}</span></td><td><button class="del" data-del="${i}" title="이 줄 삭제" aria-label="삭제">✕</button></td></tr>`;
-  }).join("") || `<tr><td colspan="17" class="l muted">${state.rows.length ? "검색·필터 조건에 맞는 종목이 없어요." : "데이터가 없어요. ‘＋ 종목 추가’를 누르세요."}</td></tr>`;
+    const mc = EDIT_VAL.mockCost(r);
+    return `<tr>${cells}<td class="mockcol calc" title="모의 수량 × 현재가">${mc !== null ? cell2(mc) : "−"}</td><td class="mockcol">${md !== null ? usd(md) : "−"}</td><td class="l"><span class="pill ${pc}">${pl}</span></td><td><button class="del" data-del="${i}" title="이 줄 삭제" aria-label="삭제">✕</button></td></tr>`;
+  }).join("") || `<tr><td colspan="18" class="l muted">${state.rows.length ? "검색·필터 조건에 맞는 종목이 없어요." : "데이터가 없어요. ‘＋ 종목 추가’를 누르세요."}</td></tr>`;
 }
 function parseNum(s) {
   if (s === null || s === undefined) return null;
