@@ -495,7 +495,6 @@ async function loadAll() {
   window.REPORTS = rp ? rp.data : null;
   window.CHECKUP = ck ? ck.data : null;
   if (!h) state.source = "보유 데이터 없음 — 관리 탭에서 추가하거나 CSV를 가져오세요";
-  if (h && fillFromMarket()) { markEdited(); save(); }
 }
 function showLogin(msg) {
   $("login").hidden = false; $("appSub").hidden = true; $("appTabs").hidden = true; $("panel-dash").hidden = true; $("panel-data").hidden = true; $("panel-team").hidden = true; $("panel-desk").hidden = true;
@@ -523,7 +522,7 @@ $("logout").addEventListener("click", () => {
 // ───────── 자동 값 (market_data.js) ─────────
 // 자동으로 받아 온 현재가·주당 연배당·배당주기가 있으면 그 값을 쓰고, 관리 탭에서 수정할 수 없게 잠근다.
 // 자동 값이 없는 칸만 캡틴이 직접 입력한다. (캡틴이 입력해 둔 값은 지우지 않고, 자동 값이 사라지면 다시 쓰인다.)
-const AUTO_KEYS = ["price", "div", "freq"];
+const AUTO_KEYS = ["exchange", "name", "price", "div", "freq"];
 const M = () => window.MARKET && window.MARKET.quotes ? window.MARKET : null;
 function autoVal(r, k) {
   const m = M(); if (!m || !r.ticker) return undefined;
@@ -757,7 +756,7 @@ function markSort(head, st) {
   });
 }
 const EDIT_VAL = {
-  ticker: r => r.ticker, exchange: r => r.exchange, name: r => r.name, broker: r => r.broker, qty: r => r.qty, avg: r => r.avg,
+  ticker: r => r.ticker, exchange: r => eff(r, "exchange"), name: r => eff(r, "name"), broker: r => r.broker, qty: r => r.qty, avg: r => r.avg,
   price: r => eff(r, "price"), div: r => eff(r, "div"), freq: r => eff(r, "freq"), mockQty: r => r.mockQty,
   mockDiv: r => { const d = eff(r, "div"); return has(r.mockQty) && r.mockQty > 0 && has(d) ? r.mockQty * d * keep() : null; },
   status: r => ({ hold: 0, watch: 1, amb: 2 })[rowStatus(r)],
@@ -771,7 +770,7 @@ function editOrder() {
   const idx = state.rows.map((r, i) => i).filter(i => {
     const r = state.rows[i];
     if (f && rowStatus(r) !== f) return false;
-    return !q || (r.ticker || "").toLowerCase().includes(q) || (r.name || "").toLowerCase().includes(q);
+    return !q || (r.ticker || "").toLowerCase().includes(q) || (eff(r, "name") || "").toLowerCase().includes(q);
   });
   if (st.key) idx.sort((a, b) => cmpVal(EDIT_VAL[st.key](state.rows[a]), EDIT_VAL[st.key](state.rows[b]), st.dir) || a - b);
   return idx;
@@ -925,18 +924,12 @@ function renderDivCal() {
 // 새 티커를 넣으면: GitHub에 저장 → 시세 Actions 실행 요청 → market_data.json에 생기면 빈 거래소·기업명을 채움(약 1~2분).
 // 이미 받아 둔 티커면 바로 채운다. 채운 칸은 캡틴이 고칠 수 있다(현재가·배당처럼 잠그지 않음).
 const lookupWant = new Set(); let lookupTimer = null, lookupBusy = false;
-function fillFromMarket() {
-  const m = M(); if (!m) return false; let changed = false;
-  for (const r of state.rows) {
-    const q = r.ticker && m.quotes[r.ticker.toUpperCase()]; if (!q) continue;
-    for (const k of ["exchange", "name"]) if (!r[k] && q[k]) { r[k] = q[k]; changed = true; }
-  }
-  return changed;
-}
+// 거래소·기업명은 현재가처럼 자동 값(잠금·회색)으로 보여 주고, 보유 데이터에는 쓰지 않는다.
+const needsLookup = t => { const m = M(), q = m && m.quotes[t]; return !q || !q.name || !q.exchange; };
 function setLookupMsg(t) { const el = $("lookupMsg"); el.hidden = !t; el.textContent = t || ""; }
 function queueLookup(t) {
   if (!t) return;
-  if (M() && M().quotes[t]) { if (fillFromMarket()) { markEdited(); save(); } return; }
+  if (!needsLookup(t)) return;
   lookupWant.add(t);
   setLookupMsg(`🔎 ${[...lookupWant].join(", ")} — 거래소·기업명·시세를 찾는 중이에요. 저장 뒤 1~2분 걸려요. 이 창을 열어 두세요.`);
 }
@@ -954,14 +947,13 @@ async function dispatchLookup() {
     try {
       const m = await ghGetJson("data/market_data.json"); if (!m) return;
       const failed = m.data.failed || [];
-      const pending = [...lookupWant].filter(t => !m.data.quotes[t] && !failed.some(f => f.startsWith(t + ":")));
+      const pending = [...lookupWant].filter(t => !(m.data.quotes[t] && m.data.quotes[t].name) && !failed.some(f => f.startsWith(t + ":")));
       const timeUp = Date.now() - started > 240000;
       if (pending.length && !timeUp) return;
       clearInterval(lookupTimer); lookupBusy = false;
       window.MARKET = m.data;
-      const miss = [...lookupWant].filter(t => !m.data.quotes[t]);
+      const miss = [...lookupWant].filter(t => !(m.data.quotes[t] && m.data.quotes[t].name));
       lookupWant.clear();
-      if (fillFromMarket()) { markEdited(); save(); }
       setLookupMsg(miss.length
         ? `⚠ 못 찾은 티커: ${miss.join(", ")} — ${timeUp ? "시간이 오래 걸리고 있어요. 다음 자동 갱신 때 다시 찾아요." : "철자를 확인해 주세요."} 직접 입력해도 돼요.`
         : "✓ 새 티커의 거래소·기업명·시세를 채웠어요.");
@@ -1026,7 +1018,14 @@ $("editRows").addEventListener("change", e => {
   r[el.dataset.k] = el.dataset.t === "num" ? parseNum(el.value) : (el.dataset.k === "ticker" ? el.value.trim().toUpperCase() : el.value.trim());
   markEdited(); save();
   if (el.dataset.k === "ticker") queueLookup(r.ticker);
-  renderEdit(); renderDash();
+  // 표를 다시 그리면 입력칸이 새로 만들어져 Tab 이동이 끊긴다.
+  // Tab으로 다음 칸에 커서가 옮겨 간 뒤에 다시 그리고, 같은 줄·같은 칸에 커서를 되돌린다.
+  setTimeout(() => {
+    const a = document.activeElement, key = a && a.closest && a.closest("#editRows") && a.dataset.k ? { r: a.dataset.r, k: a.dataset.k, s: a.selectionStart, e: a.selectionEnd } : null;
+    renderEdit(); renderDash();
+    if (key) { const n = document.querySelector(`#editRows input[data-r="${key.r}"][data-k="${key.k}"]`);
+      if (n) { n.focus(); try { if (key.s !== null) n.setSelectionRange(key.s, key.e); } catch (err) {} } }
+  }, 0);
 });
 $("editRows").addEventListener("click", e => {
   const b = e.target.closest("[data-del]"); if (!b) return;
@@ -1122,7 +1121,7 @@ $("importFile").addEventListener("change", async e => {
 function toCSV(rows) {
   const q = v => { const s = has(v) ? String(v) : ""; return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const head = ["Ticker", "거래소", "기업명", "거래", "수량", "매수", "현재가", "배당금", "배당주기", "모의수량"];
-  return "﻿" + [head.join(","), ...rows.map(r => [r.ticker, r.exchange, r.name, r.broker, r.qty, r.avg, eff(r, "price"), eff(r, "div"), eff(r, "freq"), r.mockQty].map(q).join(","))].join("\r\n");
+  return "﻿" + [head.join(","), ...rows.map(r => [r.ticker, eff(r, "exchange"), eff(r, "name"), r.broker, r.qty, r.avg, eff(r, "price"), eff(r, "div"), eff(r, "freq"), r.mockQty].map(q).join(","))].join("\r\n");
 }
 $("exportCsv").addEventListener("click", () => {
   const blob = new Blob([toCSV(state.rows)], { type: "text/csv;charset=utf-8" });
@@ -1308,7 +1307,7 @@ for (const t of ["dash", "data", "desk", "team"]) $("tab-" + t).addEventListener
 addEventListener("resize", () => { if (!$("panel-dash").hidden) renderDash(); if (!$("panel-team").hidden) renderTeam(); if (!$("panel-desk").hidden) renderDesk(); });
 
 // 시험용으로 노출
-window.__dash = { aggregate, dividends, importSheetCSV, parseNum, rowStatus, get state() { return state; }, set state(v) { state = v; }, showTab, renderDash, renderEdit, renderTeam, renderDesk, nextExDiv, fillFromMarket, get lookupWant() { return lookupWant; } };
+window.__dash = { aggregate, dividends, importSheetCSV, parseNum, rowStatus, get state() { return state; }, set state(v) { state = v; }, showTab, renderDash, renderEdit, renderTeam, renderDesk, nextExDiv, needsLookup, get lookupWant() { return lookupWant; } };
 gh = loadCfg();
 start();
 </script>
