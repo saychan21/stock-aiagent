@@ -261,9 +261,9 @@
     <div style="overflow-x:auto">
       <table class="edit">
         <thead id="editHead">
-          <tr><th class="grp l" colspan="4">종목</th><th class="grp" colspan="4">보유</th><th class="grp" colspan="3">배당 정보</th><th class="grp mockcol" colspan="2">모의 배당</th><th colspan="2"></th></tr>
+          <tr><th class="grp l" colspan="4">종목</th><th class="grp" colspan="6">보유</th><th class="grp" colspan="3">배당 정보</th><th class="grp mockcol" colspan="2">모의 배당</th><th colspan="2"></th></tr>
           <tr><th class="l" style="width:7%"><button class="sortbtn" data-sort="ticker">티커</button></th><th class="l" style="width:6%"><button class="sortbtn" data-sort="exchange">거래소</button></th><th class="l" style="width:13%"><button class="sortbtn" data-sort="name">기업명</button></th><th class="l" style="width:7%"><button class="sortbtn" data-sort="broker">증권사</button></th>
-              <th style="width:7%"><button class="sortbtn" data-sort="qty">수량</button></th><th style="width:8%"><button class="sortbtn" data-sort="avg">평단(USD)</button></th><th style="width:8%" title="수량 × 평단"><button class="sortbtn" data-sort="costTotal">매수금액(USD)</button></th><th style="width:8%"><button class="sortbtn" data-sort="price">현재가(USD)</button></th>
+              <th style="width:7%"><button class="sortbtn" data-sort="qty">수량</button></th><th style="width:8%"><button class="sortbtn" data-sort="avg">평단(USD)</button></th><th style="width:8%" title="수량 × 평단"><button class="sortbtn" data-sort="costTotal">매수금액(USD)</button></th><th style="width:8%" title="수량 × 현재가"><button class="sortbtn" data-sort="valueTotal">평가금액(USD)</button></th><th style="width:6%" title="(현재가 − 평단) ÷ 평단"><button class="sortbtn" data-sort="ret">수익률(%)</button></th><th style="width:8%"><button class="sortbtn" data-sort="price">현재가(USD)</button></th>
               <th style="width:8%"><button class="sortbtn" data-sort="div">주당 연배당(USD)</button></th><th style="width:6%" title="주당 연배당 ÷ 현재가 (세전)"><button class="sortbtn" data-sort="yield">배당률(%)</button></th><th class="l" style="width:9%"><button class="sortbtn" data-sort="freq">배당주기</button></th>
               <th class="mockcol" style="width:8%"><button class="sortbtn" data-sort="mockQty">모의 수량</button></th><th class="mockcol" style="width:9%"><button class="sortbtn" data-sort="mockDiv">모의 연배당(세후)</button></th>
               <th class="l" style="width:5%"><button class="sortbtn" data-sort="status">상태</button></th><th style="width:3%"></th></tr>
@@ -624,6 +624,8 @@ const EDIT_VAL = {
   mockDiv: r => { const d = eff(r, "div"); return has(r.mockQty) && r.mockQty > 0 && has(d) ? r.mockQty * d * keep() : null; },
   status: r => ({ hold: 0, watch: 1, amb: 2 })[rowStatus(r)],
   costTotal: r => has(r.qty) && r.qty > 0 && has(r.avg) && r.avg > 0 ? r.qty * r.avg : null,
+  valueTotal: r => { const p = eff(r, "price"); return rowStatus(r) === "hold" && has(p) && p > 0 ? r.qty * p : null; },
+  ret: r => { const p = eff(r, "price"); return rowStatus(r) === "hold" && has(p) && p > 0 ? (p - r.avg) / r.avg * 100 : null; },
   yield: r => { const d = eff(r, "div"), p = eff(r, "price"); return has(d) && has(p) && p > 0 ? d / p * 100 : null; }
 };
 function editOrder() {
@@ -733,13 +735,17 @@ function renderEdit() {
       const lock = auto ? ` readonly tabindex="-1" title="자동 값 (${esc(M().source)} · ${esc(M().asOf)}) — 수정할 수 없어요"` : "";
       const cell = `<td class="${f.td || ""}"><input class="${f.cls || ""}${bad ? " bad" : ""}${auto ? " auto" : ""}" data-r="${i}" data-k="${f.k}" data-t="${f.type}" value="${esc(has(v) ? v : "")}" ${f.type === "num" ? 'inputmode="decimal"' : ""} aria-label="${f.k}${auto ? " (자동)" : ""}"${lock}></td>`;
       // 계산 칸(수정 불가): 평단 옆 매수금액, 주당 연배당 옆 배당률
-      if (f.k === "avg") { const c = EDIT_VAL.costTotal(r); return cell + `<td class="calc">${c !== null ? cell2(c) : "−"}</td>`; }
+      if (f.k === "avg") {
+        const c = EDIT_VAL.costTotal(r), v = EDIT_VAL.valueTotal(r), rt = EDIT_VAL.ret(r);
+        return cell + `<td class="calc">${c !== null ? cell2(c) : "−"}</td><td class="calc">${v !== null ? cell2(v) : "−"}</td>` +
+          `<td class="calc ${rt === null ? "" : sign(rt)}" title="(현재가 − 평단) ÷ 평단">${rt !== null ? pct(rt) : "−"}</td>`;
+      }
       if (f.k === "div") { const y = EDIT_VAL.yield(r); return cell + `<td class="calc" title="주당 연배당 ÷ 현재가 (세전)">${y !== null ? y.toFixed(2) + "%" : "−"}</td>`; }
       return cell;
     }).join("");
     const dv = eff(r, "div"), md = has(r.mockQty) && r.mockQty > 0 && has(dv) ? r.mockQty * dv * k : null;
     return `<tr>${cells}<td class="mockcol">${md !== null ? usd(md) : "−"}</td><td class="l"><span class="pill ${pc}">${pl}</span></td><td><button class="del" data-del="${i}" title="이 줄 삭제" aria-label="삭제">✕</button></td></tr>`;
-  }).join("") || `<tr><td colspan="15" class="l muted">${state.rows.length ? "검색·필터 조건에 맞는 종목이 없어요." : "데이터가 없어요. ‘＋ 종목 추가’를 누르세요."}</td></tr>`;
+  }).join("") || `<tr><td colspan="17" class="l muted">${state.rows.length ? "검색·필터 조건에 맞는 종목이 없어요." : "데이터가 없어요. ‘＋ 종목 추가’를 누르세요."}</td></tr>`;
 }
 function parseNum(s) {
   if (s === null || s === undefined) return null;
