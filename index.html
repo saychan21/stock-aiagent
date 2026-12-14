@@ -248,6 +248,7 @@
       <h2>관심 종목</h2>
       <p class="desc">보유 데이터에서 수량과 평단이 모두 빈 티커예요.</p>
       <div id="watchList" class="muted"></div>
+      <div id="reportList"></div>
     </section>
 
     <section>
@@ -444,12 +445,13 @@ async function flush() {
 addEventListener("beforeunload", e => { if (dirty || saving) { e.preventDefault(); e.returnValue = ""; } });
 function markEdited() { state.source = "웹페이지에서 수정"; }
 async function loadAll() {
-  const [h, m, b, hi, tm] = await Promise.all([ghGetJson("data/holdings.json"), ghGetJson("data/market_data.json"), ghGetJson("data/briefing.json"), ghGetJson("data/history.json"), ghGetJson("data/team.json")]);
+  const [h, m, b, hi, tm, rp] = await Promise.all([ghGetJson("data/holdings.json"), ghGetJson("data/market_data.json"), ghGetJson("data/briefing.json"), ghGetJson("data/history.json"), ghGetJson("data/team.json"), ghGetJson("data/reports.json")]);
   window.HISTORY = hi && Array.isArray(hi.data.rows) ? hi.data.rows : [];
   state = h ? { ...EMPTY(), ...h.data } : EMPTY(); holdSha = h ? h.sha : null;
   window.MARKET = m ? m.data : null;
   window.BRIEFING = b ? b.data : null;
   window.TEAM = tm ? tm.data : null;
+  window.REPORTS = rp ? rp.data : null;
   if (!h) state.source = "보유 데이터 없음 — 관리 탭에서 추가하거나 CSV를 가져오세요";
   if (h && fillFromMarket()) { markEdited(); save(); }
 }
@@ -473,7 +475,7 @@ $("ghToken").addEventListener("keydown", e => { if (e.key === "Enter") $("ghLogi
 $("logout").addEventListener("click", () => {
   if ((dirty || saving) && !confirm("아직 저장 안 된 수정이 있어요. 그래도 로그아웃할까요?")) return;
   try { sessionStorage.removeItem(CFG_KEY); localStorage.removeItem(CFG_KEY); } catch (e) {}
-  gh = null; state = EMPTY(); window.MARKET = null; window.BRIEFING = null; window.HISTORY = []; window.TEAM = null; showLogin("로그아웃했어요. 이 기기에 저장된 키를 지웠어요.");
+  gh = null; state = EMPTY(); window.MARKET = null; window.BRIEFING = null; window.HISTORY = []; window.TEAM = null; window.REPORTS = null; showLogin("로그아웃했어요. 이 기기에 저장된 키를 지웠어요.");
 });
 
 // ───────── 자동 값 (market_data.js) ─────────
@@ -1086,6 +1088,15 @@ $("exportCsv").addEventListener("click", () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 });
 
+// ───────── 리포트 요약 (비공개 저장소 data/reports.json) ─────────
+function renderReports() {
+  const R = window.REPORTS && Array.isArray(window.REPORTS.reports) ? window.REPORTS.reports : [];
+  const base = gh ? `https://github.com/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/blob/main/` : "";
+  $("reportList").innerHTML = R.map(r => `<div style="margin-top:12px"><strong>${esc(r.ticker)} 리포트 요약</strong> <span class="muted">(${esc(r.checked)} 확인 · ${esc(r.quality)})</span>
+    <ul>${(r.points || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+    ${r.file && base ? `<div class="muted">자세히: <a href="${base}${r.file.split("/").map(encodeURIComponent).join("/")}" target="_blank" rel="noopener">${esc(r.ticker)} 리포트 (비공개 저장소, 로그인 필요)</a> · 전망은 출처 내용을 정리한 것이며 AI의 예측이 아니에요.</div>` : ""}</div>`).join("");
+}
+
 // ───────── 부서 현황 탭 ─────────
 // 데이터: 비공개 저장소 data/team.json (원본 stock-analysis/01_직원/부서표.json + git 기록에서 센 업무 건수)
 const OWNER_CLS = { ai: "o-ai", auto: "o-auto", captain: "o-cap", none: "o-none" };
@@ -1178,7 +1189,7 @@ function renderTeam() {
 // ───────── 탭 전환 ─────────
 function showTab(which) {
   for (const t of ["dash", "data", "team"]) { $("tab-" + t).setAttribute("aria-selected", t === which); $("panel-" + t).hidden = t !== which; }
-  if (which === "dash") renderDash(); else if (which === "data") renderEdit(); else renderTeam();
+  if (which === "dash") { renderDash(); renderReports(); } else if (which === "data") renderEdit(); else renderTeam();
 }
 for (const t of ["dash", "data", "team"]) $("tab-" + t).addEventListener("click", () => showTab(t));
 addEventListener("resize", () => { if (!$("panel-dash").hidden) renderDash(); if (!$("panel-team").hidden) renderTeam(); });
