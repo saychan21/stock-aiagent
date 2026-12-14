@@ -77,6 +77,35 @@
   tfoot td { font-weight: 700; border-top: 2px solid var(--axis); }
   .pos { color: var(--pos); } .neg { color: var(--neg); }
   details summary { cursor: pointer; color: var(--text-secondary); font-size: 13px; margin-top: 8px; }
+  .exec .rhead, #briefing .rhead { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+  .headline { font-size: 16px; line-height: 1.6; margin: 0 0 14px; }
+  .tiles.kpi { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  .tiles.kpi .tile { background: var(--surface-2, transparent); }
+  .mood { font-size: 12px; padding: 2px 10px; border-radius: 999px; background: var(--warn-bg); color: var(--warn-ink); font-weight: 600; }
+  .board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 6px 0 14px; }
+  @media (max-width: 900px) { .board { grid-template-columns: 1fr; } }
+  .bgrp { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
+  .bgrp h4 { margin: 0 0 4px; font-size: 12px; color: var(--text-secondary); font-weight: 600; }
+  .brow { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; padding: 3px 0; font-variant-numeric: tabular-nums; }
+  .brow b { font-weight: 600; } .brow span.c { min-width: 62px; text-align: right; }
+  .brgrid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+  .brgrid > .brcard { grid-column: span 2; } .brgrid > .brcard:nth-child(n+4) { grid-column: span 3; }
+  @media (max-width: 1000px) { .brgrid { grid-template-columns: 1fr; } .brgrid > .brcard, .brgrid > .brcard:nth-child(n+4) { grid-column: auto; } }
+  .brcard { border: 1px solid var(--border); border-left-width: 4px; border-radius: 8px; padding: 10px 12px; }
+  .brcard.t-up { border-left-color: var(--pos); } .brcard.t-down { border-left-color: var(--neg); } .brcard.t-flat { border-left-color: var(--text-secondary); }
+  .brcard h4 { margin: 0 0 6px; font-size: 14px; }
+  .brcard ul, .brbottom ul { margin: 0; padding-left: 16px; font-size: 13px; line-height: 1.6; }
+  .brbottom { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+  @media (max-width: 900px) { .brbottom { grid-template-columns: 1fr; } }
+  .brbottom > div { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+  .brbottom h3 { margin: 0 0 6px; color: var(--text-primary); font-size: 14px; }
+  .brcal li.mine { font-weight: 600; }
+  .foot { font-size: 12px; margin: 10px 0 0; }
+  .desk:not(.full) .ext { display: none; }
+  .tiles.sig6 { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+  .tiles.sig6 .tile { padding: 10px 12px; } .tiles.sig6 .value { font-size: 20px; }
+  .tiles.sig6 .tile:not(.on) { opacity: .55; } .tiles.sig6 .tile.on { border-color: var(--warn-ink); }
+  .deskSum { font-size: 15px; line-height: 1.7; margin: 0; padding-left: 18px; }
   .watch ul { margin: 6px 0 0; padding-left: 18px; font-size: 14px; }
   .muted { color: var(--text-secondary); font-size: 12px; }
   .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
@@ -206,43 +235,46 @@
 
 <!-- ───────── 탭 1: 대시보드 ───────── -->
 <main id="panel-dash" role="tabpanel" aria-labelledby="tab-dash" hidden>
- <div class="layout">
-  <div class="col">
-    <div class="tiles" id="tiles"></div>
+ <div class="col" style="max-width:1440px;margin:0 auto">
+  <!-- 1. 한눈에 보고 -->
+  <section class="exec">
+    <div class="rhead"><h2>오늘의 보고</h2><span class="muted" id="rptDate"></span></div>
+    <p class="headline" id="rptHead"></p>
+    <div class="tiles kpi" id="tiles"></div>
+  </section>
 
+  <!-- 2. 시장 브리핑 -->
+  <section id="briefing">
+    <div class="rhead"><h2>시장 브리핑</h2><span class="mood" id="brMood"></span><span class="muted" id="brDate"></span></div>
+    <p class="muted" id="brEmpty" hidden>아직 브리핑이 없어요. “비서, 오늘 시장 브리핑해 줘”라고 말하면 만들어 드려요.</p>
+    <div id="brBody">
+      <div class="board" id="brBoard"></div>
+      <div class="brgrid" id="brCards"></div>
+      <div class="brbottom">
+        <div class="brmine"><h3>내 포트폴리오와 연결</h3><ul id="brMine"></ul></div>
+        <div class="brcal"><h3>다가오는 일정</h3><ul id="brCal"></ul></div>
+      </div>
+      <p class="muted foot" id="brFoot"></p>
+    </div>
+  </section>
+
+  <!-- 3. 내 자산 -->
+  <div class="layout">
+   <div class="col">
     <section>
       <h2>내 자산 추이</h2>
-      <p class="desc">GitHub Actions가 평일마다 기록하는 총 평가금액과 매수금액이에요(미국 거래일 기준). 그래프에 마우스를 올리면 그날 값이 보여요.</p>
       <div class="legend"><span><i class="line" style="background:var(--bar)"></i>평가금액</span><span><i class="line" style="background:var(--cost)"></i>매수금액 (점선)</span></div>
       <div id="chartHistory"></div>
     </section>
-
-    <section id="briefing">
-      <h2>시장 브리핑 <span class="muted" id="brDate"></span></h2>
-      <p class="muted" id="brEmpty" hidden>아직 브리핑이 없어요. “비서, 오늘 시장 브리핑해 줘”라고 말하면 만들어 드려요.</p>
-      <div id="brBody">
-      <p class="desc" id="brQuality"></p>
-      <div class="watch" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">
-        <div><strong>거시경제</strong><ul id="brMacro"></ul></div>
-        <div><strong>보유 종목 뉴스</strong><ul id="brHold"></ul></div>
-      </div>
-      <div style="margin-top:8px"><strong style="font-size:14px">지켜볼 것</strong> <span class="muted" id="brWatch"></span></div>
-      <div class="muted" style="margin-top:8px">자세히: <a id="brLink" href="#"></a> · 새 브리핑은 “비서, 오늘 시장 브리핑해 줘”라고 말하면 돼요.</div>
-      </div>
-    </section>
-
-    <section>
-      <h2>종목별 평가금액과 비중</h2>
-      <p class="desc">막대 = 평가금액(현재가 × 수량), 세로선 = 매수금액. 같은 티커는 합쳐서 보여 줘요. 막대에 마우스를 올리면 원화도 보여요.</p>
-      <div class="legend"><span><i style="background:var(--bar)"></i>평가금액</span><span><i class="line" style="background:var(--cost)"></i>매수금액</span></div>
-      <div id="chartValue"></div>
-    </section>
-
     <section>
       <h2>종목별 수익률</h2>
-      <p class="desc">0%를 기준으로 오른쪽은 이익, 왼쪽은 손실이에요.</p>
       <div class="legend"><span><i style="background:var(--pos)"></i>이익 (+)</span><span><i style="background:var(--neg)"></i>손실 (−)</span></div>
       <div id="chartReturn"></div>
+      <details id="valDetails">
+        <summary>종목별 평가금액·비중 그래프 보기</summary>
+        <div class="legend" style="margin-top:10px"><span><i style="background:var(--bar)"></i>평가금액</span><span><i class="line" style="background:var(--cost)"></i>매수금액</span></div>
+        <div id="chartValue"></div>
+      </details>
       <details>
         <summary>표로 보기</summary>
         <div style="overflow-x:auto">
@@ -254,50 +286,47 @@
         </div>
       </details>
     </section>
-
-    <section class="watch">
-      <h2>관심 종목</h2>
-      <p class="desc">보유 데이터에서 수량과 평단이 모두 빈 티커예요.</p>
-      <div id="watchList" class="muted"></div>
-      <div id="reportList"></div>
-    </section>
-
+   </div>
+   <aside class="col">
     <section>
-      <h2>데이터 상태</h2>
-      <ul class="muted" id="statusList" style="font-size:13px;margin:0;padding-left:18px"></ul>
-    </section>
-  </div>
-
-  <!-- 오른쪽: 배당 -->
-  <aside class="col">
-    <section>
-      <h2>배당금 (세후)</h2>
-      <p class="desc" id="divDesc"></p>
-      <h3>현재 배당 · 보유 수량 기준</h3>
+      <h2>배당금 (세후 · 예상)</h2>
       <div class="tiles small" id="divNow"></div>
-      <h3>모의 배당 · 모의 수량 기준</h3>
-      <div class="tiles small" id="divMock"></div>
-      <h3>모의 반영 후 합계</h3>
-      <div class="tiles small" id="divSum"></div>
-      <h3>월별 배당 달력 (세후 · 예상)</h3>
-      <p class="desc" style="margin-bottom:6px">최근 1년 실제 배당이 그대로 반복된다고 보고 배당락 월에 놓았어요. 실제 입금은 보통 몇 주 뒤예요. 막대에 마우스를 올리면 종목별 금액이 보여요.</p>
+      <h3>월별 배당 달력</h3>
       <div class="legend"><span><i style="background:var(--bar)"></i>현재</span><span><i style="background:var(--mock)"></i>모의</span></div>
       <div id="chartDivCal"></div>
-      <p class="muted" id="divCalNote" style="margin:6px 0 0"></p>
+      <p class="muted" id="divCalNote" style="margin:6px 0 0;font-size:12px"></p>
       <details>
-        <summary>표로 보기</summary>
+        <summary>모의 배당 · 종목별 배당 자세히</summary>
+        <p class="desc" id="divDesc" style="margin-top:8px"></p>
+        <h3>모의 배당 · 모의 수량 기준</h3>
+        <div class="tiles small" id="divMock"></div>
+        <h3>모의 반영 후 합계</h3>
+        <div class="tiles small" id="divSum"></div>
+        <h3>종목별 연 배당</h3>
+        <table>
+          <thead><tr><th class="l">티커</th><th>현재 연</th><th>모의 연</th></tr></thead>
+          <tbody id="divRows"></tbody>
+          <tfoot id="divTotal"></tfoot>
+        </table>
+        <h3>월별 표</h3>
         <table><thead><tr><th class="l">월</th><th>현재</th><th>모의</th><th>합계</th><th class="l">종목</th></tr></thead><tbody id="divCalRows"></tbody></table>
+        <p class="muted" style="margin-top:8px">모의 수량은 ‘보유 데이터 관리’ 탭 오른쪽 주황색 칸에서 입력해요.</p>
       </details>
-      <h3>종목별 연 배당 (세후)</h3>
-      <div class="legend"><span><i style="background:var(--bar)"></i>현재</span><span><i style="background:var(--mock)"></i>모의</span></div>
-      <table>
-        <thead><tr><th class="l">티커</th><th>현재 연</th><th>모의 연</th></tr></thead>
-        <tbody id="divRows"></tbody>
-        <tfoot id="divTotal"></tfoot>
-      </table>
-      <p class="muted" style="margin-top:8px">모의 수량은 ‘보유 데이터 관리’ 탭 오른쪽 주황색 칸에서 입력해요.</p>
     </section>
-  </aside>
+   </aside>
+  </div>
+
+  <!-- 4. 참고 -->
+  <section class="watch">
+    <details>
+      <summary>관심 종목 · 리포트 · 데이터 상태</summary>
+      <h3>관심 종목</h3>
+      <div id="watchList" class="muted"></div>
+      <div id="reportList"></div>
+      <h3>데이터 상태</h3>
+      <ul class="muted" id="statusList" style="font-size:13px;margin:0;padding-left:18px"></ul>
+    </details>
+  </section>
  </div>
 </main>
 
@@ -347,34 +376,38 @@
   </section>
 </main>
 
-<footer>투자 권유가 아닌 정보 정리예요. 매매 판단은 캡틴이 해요. · 이 페이지 코드에는 보유 데이터가 없어요. 데이터는 로그인한 뒤 GitHub 비공개 저장소에서만 읽고 써요.</footer>
 
 <!-- ───────── 탭: 운용 점검 (운용팀) ───────── -->
 <main id="panel-desk" role="tabpanel" aria-labelledby="tab-desk" hidden>
  <div class="col" style="max-width:1440px;margin:0 auto">
   <section style="padding:16px 18px">
-    <h2>운용팀 메모 (분석 직원)</h2>
-    <p class="desc">사실과 점검 신호만 정리해요. 사라·팔아라 같은 권유는 하지 않고, 판단은 캡틴이 해요.</p>
+    <div class="rhead" style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap"><h2>운용팀 보고</h2><span class="muted" id="deskWhen"></span></div>
     <div id="deskMemo"></div>
   </section>
-  <div class="tiles small" id="deskTiles"></div>
+  <section style="padding:16px 18px">
+    <h2>점검 신호</h2>
+    <p class="desc">숫자는 해당 종목 수예요. 신호는 '살펴볼 거리'이지 매수·매도 권유가 아니에요.</p>
+    <div class="tiles sig6" id="deskTiles"></div>
+  </section>
   <section style="padding:16px 18px">
     <h2>종목 비중</h2>
-    <p class="desc">진한 막대는 비중 5% 이상인 종목이에요. 점선은 쏠림 기준(25%)이에요.</p>
+    <p class="desc">점선은 쏠림 기준(25%)이에요.</p>
     <div id="deskWeight"></div>
   </section>
   <section style="padding:16px 18px">
-    <h2>보유 종목 점검표</h2>
+    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap"><h2>보유 종목 점검표</h2><button class="btn" id="deskFull" type="button">자세한 지표 보기</button></div>
     <p class="desc" id="deskNote"></p>
-    <div style="overflow-x:auto"><table class="desk">
-      <thead><tr><th class="l">티커</th><th>비중</th><th>내 수익률</th><th>1개월</th><th>1년</th><th>고점 대비</th><th>200일 평균</th><th>연 변동성</th><th>최대 낙폭(1년)</th><th>다음 배당락</th><th class="l">점검 신호 · 메모</th></tr></thead>
+    <div style="overflow-x:auto"><table class="desk" id="deskTable">
+      <thead><tr><thead><tr><th class="l">티커</th><th>비중</th><th>내 수익률</th><th class="ext">1개월</th><th>1년</th><th>고점 대비</th><th class="ext">200일 평균</th><th class="ext">연 변동성</th><th class="ext">최대 낙폭(1년)</th><th class="ext">다음 배당락</th><th class="l">점검 신호 · 메모</th></tr></thead>
       <tbody id="deskRows"></tbody></table></div>
   </section>
   <section style="padding:16px 18px">
-    <h2>관심 종목 점검</h2>
-    <div style="overflow-x:auto"><table class="desk">
-      <thead><tr><th class="l">티커</th><th>현재가</th><th>1개월</th><th>1년</th><th>고점 대비</th><th>연 변동성</th><th>다음 배당락</th><th class="l">메모</th></tr></thead>
-      <tbody id="deskWatch"></tbody></table></div>
+    <details>
+      <summary>관심 종목 점검</summary>
+      <div style="overflow-x:auto;margin-top:8px"><table class="desk full">
+        <thead><tr><th class="l">티커</th><th>현재가</th><th>1개월</th><th>1년</th><th>고점 대비</th><th>연 변동성</th><th>다음 배당락</th><th class="l">메모</th></tr></thead>
+        <tbody id="deskWatch"></tbody></table></div>
+    </details>
   </section>
  </div>
 </main>
@@ -409,6 +442,7 @@
   </section>
  </div>
 </main>
+<footer>투자 권유가 아닌 정보 정리예요. 매매 판단은 캡틴이 해요. · 이 페이지 코드에는 보유 데이터가 없어요. 데이터는 로그인한 뒤 GitHub 비공개 저장소에서만 읽고 써요.</footer>
 <div class="tip" id="tip" hidden></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><pattern id="hatchAuto" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(135)"><rect width="3" height="6" fill="var(--bar)"/></pattern></defs></svg>
 </div>
@@ -685,16 +719,21 @@ function renderDash() {
   $("asOfLabel").textContent = state.asOf || "미입력";
   $("fxLabel").textContent = fx() ? `₩${fx().toLocaleString("ko-KR", { maximumFractionDigits: 2 })}/$${autoFx() ? " (자동)" : ""}` : "미입력";
   $("sourceLabel").textContent = state.source || "";
+  const dvAll = dividends(state.rows);
   $("tiles").innerHTML =
-    tile("총 평가금액", agg.totValue, "", `${agg.list.length}종목`) +
-    tile("총 매수금액", agg.totCost, "", "평단 × 수량") +
-    tile("총 손익", agg.totPl, sign(agg.totPl), agg.totPl >= 0 ? "▲ 이익" : "▼ 손실") +
-    `<div class="tile"><div class="label">총 수익률</div><div class="value ${sign(agg.totRet)}">${pct(agg.totRet)}</div><div class="note">손익 ÷ 매수금액</div></div>` +
+    tile("총 평가금액", agg.totValue, "", `매수 ${usd(agg.totCost)} · ${agg.list.length}종목`) +
+    `<div class="tile"><div class="label">총 손익</div><div class="value ${sign(agg.totPl)}">${usd(agg.totPl)}</div><div class="krw">(${krw(agg.totPl)})</div><div class="note ${sign(agg.totRet)}">수익률 ${pct(agg.totRet)}</div></div>` +
     (agg.totDay !== null
-      ? tile("오늘 손익", agg.totDay, sign(agg.totDay), `${pct(agg.totDayPct)} · 전일 종가 대비 (가격 ${esc(priceDate() || "?")})${agg.dayMissing.length ? ` · 제외 ${agg.dayMissing.map(esc).join(", ")}` : ""}`)
-      : `<div class="tile"><div class="label">오늘 손익</div><div class="value">−</div><div class="note">전일 종가가 아직 없어요. 다음 시세 갱신 뒤 보여요.</div></div>`);
+      ? tile("오늘 손익", agg.totDay, sign(agg.totDay), `${pct(agg.totDayPct)} · 전일 종가 대비 (${esc(priceDate() || "?")})`)
+      : `<div class="tile"><div class="label">오늘 손익</div><div class="value">−</div><div class="note">전일 종가가 아직 없어요.</div></div>`) +
+    tile("연 배당 (세후)", dvAll.now, "", `월 평균 ${usd(dvAll.now / 12)}`);
+  const Bh = window.BRIEFING;
+  $("rptDate").textContent = `기준 ${priceDate() || state.asOf || "?"}`;
+  $("rptHead").innerHTML = `내 자산 <b>${usd(agg.totValue)}</b>, 손익 <b class="${sign(agg.totPl)}">${pct(agg.totRet)}</b>`
+    + (agg.totDay !== null ? `, 오늘 <b class="${sign(agg.totDay)}">${pct(agg.totDayPct)}</b>` : "") + `.`
+    + (Bh && Bh.headline ? ` ${esc(Bh.headline)}` : "");
+  if ($("valDetails").open) chartValue($("chartValue"), agg);
   chartHistory($("chartHistory"));
-  chartValue($("chartValue"), agg);
   chartReturn($("chartReturn"), agg);
   const ss = sortState.sum, sumList = agg.list.slice().sort((a, b) => cmpVal(a[ss.key], b[ss.key], ss.dir));
   markSort($("sumHead"), ss);
@@ -714,16 +753,7 @@ function renderDash() {
   renderDivCal();
   $("divTotal").innerHTML = `<tr><td class="l">합계</td><td>${cell2(dv.now)}</td><td>${cell2(dv.mock)}</td></tr>`;
 
-  const B = window.BRIEFING;
-  $("brEmpty").hidden = !!B; $("brBody").hidden = !B;
-  if (B) {
-    $("brDate").textContent = `· ${B.date}`;
-    $("brQuality").textContent = B.quality || "";
-    $("brMacro").innerHTML = (B.macro || []).map(t => `<li>${esc(t)}</li>`).join("");
-    $("brHold").innerHTML = (B.holdings || []).map(([t, s]) => `<li><strong>${esc(t)}</strong> ${esc(s)}</li>`).join("") || `<li class="muted">없음</li>`;
-    $("brWatch").textContent = (B.watch || []).join(" · ");
-    $("brLink").textContent = B.fileLabel || B.file; $("brLink").href = B.file; $("brLink").target = "_blank"; $("brLink").rel = "noopener";
-  }
+  renderBriefing();
 
   const watch = [...new Set(state.rows.filter(r => rowStatus(r) === "watch" && r.ticker).map(r => r.ticker.toUpperCase()))];
   $("watchList").innerHTML = watch.length ? watch.map(t => `<span class="pill watch" style="font-size:13px;margin:0 6px 6px 0">${esc(t)}</span>`).join("") : "관심 종목이 없어요.";
@@ -739,6 +769,34 @@ function renderDash() {
     amb ? `애매한 줄 ${amb}개가 차트에서 빠졌어요. ‘보유 데이터 관리’ 탭에서 고치거나 삭제하세요.` : `애매한 줄: 없음`
   ].map(t => `<li>${t}</li>`).join("");
 }
+
+// ───────── 시장 브리핑 ─────────
+// 데이터: data/briefing.json(조사·분석 직원) + data/market_data.json markets(Yahoo 자동 숫자)
+function renderBriefing() {
+  const B = window.BRIEFING, mk = (M() && M().markets) || [];
+  $("brEmpty").hidden = !!B; $("brBody").hidden = !B;
+  if (!B) return;
+  $("brDate").textContent = `${B.date}${B.author ? " · " + B.author : ""}`;
+  $("brMood").textContent = B.mood ? `시장 분위기: ${B.mood}` : ""; $("brMood").hidden = !B.mood;
+  const fmt = m => m.sym === "^TNX" ? m.value.toFixed(2) + "%" : m.value.toLocaleString("en-US", { maximumFractionDigits: m.value < 100 ? 2 : 0 });
+  const ch = v => v === null || v === undefined ? "−" : (v > 0 ? "▲ " : v < 0 ? "▼ " : "") + Math.abs(v).toFixed(2) + "%";
+  const GR = [["us", "미국 증시"], ["macro", "금리 · 달러 · 원자재"], ["kr", "한국"]];
+  $("brBoard").innerHTML = mk.length ? GR.map(([g, t]) => `<div class="bgrp"><h4>${t}</h4>${mk.filter(m => m.group === g && has(m.value)).map(m =>
+      `<div class="brow" title="1개월 ${m.r1m === null || m.r1m === undefined ? "−" : m.r1m.toFixed(1) + "%"} · 1년 ${m.r1y === null || m.r1y === undefined ? "−" : m.r1y.toFixed(1) + "%"} · ${esc(m.date || "")}${m.stale ? " · 이전 값" : ""}"><span>${esc(m.name)}</span><span><b>${fmt(m)}</b></span><span class="c ${sign(m.chg)}">${ch(m.chg)}</span></div>`).join("")}</div>`).join("")
+    : `<p class="muted">지수 숫자는 다음 시세 갱신 때 들어와요.</p>`;
+  const secs = B.sections || [
+    { title: "거시경제", tone: "flat", lines: B.macro || [] },
+    { title: "보유 종목 뉴스", tone: "flat", lines: (B.holdings || []).map(([t, x]) => `${t} ${x}`) }];
+  $("brCards").innerHTML = secs.map(c => `<div class="brcard t-${esc(c.tone || "flat")}"><h4>${esc(c.title)}</h4><ul>${(c.lines || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`).join("");
+  $("brMine").innerHTML = (B.myPortfolio || []).map(x => `<li>${esc(x)}</li>`).join("") || `<li class="muted">없음</li>`;
+  const today = new Date().toISOString().slice(0, 10);
+  const cal = (B.calendar || []).filter(c => c.date >= today);
+  $("brCal").innerHTML = cal.length ? cal.map(c => `<li class="${c.mine ? "mine" : ""}">${esc(c.date.slice(5).replace("-", "/"))} ${esc(c.what)}${c.mine ? " · 내 종목" : ""}</li>`).join("")
+    : (B.watch || []).map(x => `<li>${esc(x)}</li>`).join("") || `<li class="muted">없음</li>`;
+  const link = !B.file ? "" : /^https?:/.test(B.file) ? B.file : gh ? `https://github.com/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/blob/main/${B.file.split("/").map(encodeURIComponent).join("/")}` : "";
+  $("brFoot").innerHTML = `${esc(B.quality || "")}${link ? ` · <a href="${esc(link)}" target="_blank" rel="noopener">전체 브리핑과 출처 보기</a>` : ""} · 정보 정리이며 매수·매도 권유가 아니에요. 새 브리핑은 “비서, 오늘 시장 브리핑해 줘”.`;
+}
+$("valDetails").addEventListener("toggle", () => { if ($("valDetails").open) chartValue($("chartValue"), aggregate(state.rows)); });
 
 // ───────── 정렬·검색·필터 ─────────
 // 빈 값은 항상 맨 아래. 글자는 가나다/ABC, 숫자는 크기순.
@@ -1169,14 +1227,16 @@ function deskRows() {
 function renderDesk() {
   const C = window.CHECKUP, { a, rows, watch } = deskRows();
   // 분석 직원 메모
-  $("deskMemo").innerHTML = C ? `<div class="muted" style="margin-bottom:6px">${esc(C.date)} · ${esc(C.author || "분석 직원")} · ${esc(C.basis || "")}</div>
-      <h3 style="margin:6px 0 4px;font-size:14px">한눈에</h3><ul>${(C.summary || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul>
-      ${C.questions && C.questions.length ? `<h3 style="margin:10px 0 4px;font-size:14px">캡틴이 판단할 질문</h3><ul>${C.questions.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
-      ${C.next && C.next.length ? `<h3 style="margin:10px 0 4px;font-size:14px">다음 운용 회의 때 볼 것</h3><ul>${C.next.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}`
-    : `<p class="muted">아직 분석 직원 메모가 없어요. “비서, 운용 회의 해 줘”라고 하시면 작성해요.</p>`;
+  $("deskWhen").textContent = C ? `${C.date} · ${C.author || "분석 직원"}` : "";
+  $("deskMemo").innerHTML = C ? `<ul class="deskSum">${(C.summary || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+      ${C.questions && C.questions.length ? `<div class="brbottom" style="margin-top:12px"><div><h3>캡틴이 판단할 질문</h3><ul>${C.questions.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : `<div class="brbottom" style="margin-top:12px">`}
+      ${C.next && C.next.length ? `<div><h3>다음 운용 회의 때 볼 것</h3><ul>${C.next.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}</div>
+      <p class="muted foot">${esc(C.basis || "")} · 사실과 점검 신호만 정리해요. 판단은 캡틴이 해요.</p>`
+    : `<p class="muted">아직 운용팀 보고가 없어요. “비서, 운용 회의 해 줘”라고 하시면 작성해요.</p>`;
   // 신호 요약 타일
   const cnt = k => rows.filter(g => g.sigs.some(s => s.k === k)).length;
-  $("deskTiles").innerHTML = SIG.map(s => `<div class="tile"><div class="label" title="${esc(s.tip)}">${esc(s.label)}</div><div class="value">${cnt(s.k)}<span style="font-size:13px;font-weight:400;color:var(--text-secondary)"> / ${rows.length}종목</span></div><div class="note">${esc(s.tip)}</div></div>`).join("");
+  $("deskTiles").innerHTML = SIG.map(s => { const n = cnt(s.k), names = rows.filter(g => g.sigs.some(x => x.k === s.k)).map(g => g.ticker);
+    return `<div class="tile${n ? " on" : ""}" title="${esc(s.tip)}"><div class="label">${esc(s.label)}</div><div class="value">${n}<span style="font-size:13px;font-weight:400;color:var(--text-secondary)"> / ${rows.length}</span></div><div class="note">${n ? esc(names.join(" · ")) : "해당 없음"}</div></div>`; }).join("");
   // 비중 막대(100%)
   const el = $("deskWeight"), w = Math.max(320, el.clientWidth || 600), H = 34;
   let x = 0, svg = `<svg width="${w}" height="${H + 22}" role="img" aria-label="종목 비중">`;
@@ -1196,10 +1256,10 @@ function renderDesk() {
   const c = v => v === null || v === undefined ? "" : v > 0 ? "pos" : v < 0 ? "neg" : "";
   $("deskRows").innerHTML = rows.map(g => `<tr>
     <td class="l"><b>${esc(g.ticker)}</b></td><td>${g.weight.toFixed(1)}%</td><td class="${c(g.ret)}">${pct(g.ret)}</td>
-    <td class="${c(g.st && g.st.r1m)}">${sp(g.st && g.st.r1m)}</td><td class="${c(g.st && g.st.r1y)}">${sp(g.st && g.st.r1y)}</td>
-    <td>${sp(g.st && g.st.fromHigh)}</td><td>${g.below200 === null ? "−" : g.below200 ? "아래" : "위"}</td>
-    <td>${g.st ? g.st.vol.toFixed(0) + "%" : "−"}</td><td>${sp(g.st && g.st.mdd)}</td>
-    <td>${g.nextEx ? `${esc(g.nextEx.date)}<small>${g.nextEx.days}일 뒤 · 예상</small>` : "−"}</td>
+    <td class="ext ${c(g.st && g.st.r1m)}">${sp(g.st && g.st.r1m)}</td><td class="${c(g.st && g.st.r1y)}">${sp(g.st && g.st.r1y)}</td>
+    <td>${sp(g.st && g.st.fromHigh)}</td><td class="ext">${g.below200 === null ? "−" : g.below200 ? "아래" : "위"}</td>
+    <td class="ext">${g.st ? g.st.vol.toFixed(0) + "%" : "−"}</td><td class="ext">${sp(g.st && g.st.mdd)}</td>
+    <td class="ext">${g.nextEx ? `${esc(g.nextEx.date)}<small>${g.nextEx.days}일 뒤 · 예상</small>` : "−"}</td>
     <td class="l">${g.sigs.length ? g.sigs.map(chip).join(" ") : '<span class="muted">없음</span>'}${C && C.notes && C.notes[g.ticker] ? `<small style="text-align:left">${esc(C.notes[g.ticker])}</small>` : ""}</td></tr>`).join("")
     || `<tr><td class="l" colspan="11">보유 종목이 없어요.</td></tr>`;
   $("deskWatch").innerHTML = watch.map(g => `<tr><td class="l"><b>${esc(g.ticker)}</b></td><td>${g.price ? usd(g.price) : "−"}</td>
@@ -1209,6 +1269,8 @@ function renderDesk() {
   const st = M() && M().asOf ? M().asOf : "?";
   $("deskNote").textContent = `지표는 시세 자동 갱신(Yahoo 일봉 1년, 배당 제외 가격 기준)으로 매일 바뀌어요. 시세 기준 ${st}. 다음 배당락은 작년 같은 때를 기준으로 한 예상이에요(회사 발표 아님).`;
 }
+
+$("deskFull").addEventListener("click", () => { const t = $("deskTable"), on = t.classList.toggle("full"); $("deskFull").textContent = on ? "간단히 보기" : "자세한 지표 보기"; });
 
 // ───────── 부서 현황 탭 ─────────
 // 데이터: 비공개 저장소 data/team.json (원본 stock-analysis/01_직원/부서표.json + git 기록에서 센 업무 건수)
