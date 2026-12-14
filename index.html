@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>캡틴 주식 대시보드</title>
+<style>
+  .viz-root {
+    color-scheme: light;
+    --page: #f9f9f9; --surface-1: #ffffff;
+    --text-primary: #191919; --text-secondary: #666666;
+    --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
+    --bar: #257de0; --cost: #191919; --mock: #f47230;
+    --pos: #ec4647; --neg: #257de0;
+    --warn-bg: #fff4d6; --warn-ink: #8a5a00; --bad-bg: #fde8e8; --bad-ink: #b42318;
+    --accent: #257de0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) .viz-root {
+      color-scheme: dark;
+      --page: #0b0b0b; --surface-1: #191919;
+      --text-primary: #efefef; --text-secondary: #9c9c9c;
+      --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+      --bar: #338ced; --cost: #efefef; --mock: #e76624;
+      --pos: #eb6263; --neg: #338ced;
+      --warn-bg: #3a2c05; --warn-ink: #f2c14e; --bad-bg: #3b1414; --bad-ink: #f39b9b;
+      --accent: #338ced;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  .viz-root { min-height: 100vh; background: var(--page); color: var(--text-primary);
+    font-family: system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif; }
+  header, main, footer { max-width: 1440px; }
+  header { padding: 20px 24px 0; }
+  h1 { margin: 0; font-size: 22px; }
+  .sub { color: var(--text-secondary); font-size: 13px; margin-top: 4px; }
+  .badge { display: inline-block; border-radius: 6px; padding: 2px 8px; font-size: 12px; font-weight: 600;
+    background: var(--warn-bg); color: var(--warn-ink); }
+  .tabs { display: flex; gap: 4px; margin-top: 16px; border-bottom: 1px solid var(--border); }
+  .tab { appearance: none; border: 0; background: none; color: var(--text-secondary); font: inherit; font-size: 15px;
+    padding: 10px 14px; cursor: pointer; border-bottom: 2px solid transparent; }
+  .tab[aria-selected="true"] { color: var(--text-primary); font-weight: 600; border-bottom-color: var(--accent); }
+  main { padding: 16px 24px 32px; }
+  [hidden] { display: none !important; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
+  .col { display: grid; gap: 16px; min-width: 0; }
+  aside.col { position: sticky; top: 12px; }
+  @media (max-width: 1050px) { .layout { grid-template-columns: 1fr; } aside.col { position: static; } }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+  .tile, section { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; }
+  .tile { padding: 14px 16px; }
+  .tile .label { color: var(--text-secondary); font-size: 12px; }
+  .tile .value { font-size: 22px; font-weight: 700; margin-top: 4px; }
+  .tile .krw { font-size: 13px; color: var(--text-secondary); margin-top: 2px; }
+  .tile .note { color: var(--text-secondary); font-size: 12px; margin-top: 2px; }
+  .tiles.small .tile { padding: 10px 12px; }
+  .tiles.small .value { font-size: 18px; }
+  .tiles.small { grid-template-columns: 1fr 1fr; gap: 8px; }
+  section { padding: 16px; }
+  h2 { font-size: 16px; margin: 0 0 4px; }
+  h3 { font-size: 13px; margin: 14px 0 8px; color: var(--text-secondary); font-weight: 600; }
+  .desc { color: var(--text-secondary); font-size: 12px; margin: 0 0 12px; }
+  .legend { display: flex; gap: 16px; font-size: 12px; color: var(--text-secondary); margin-bottom: 8px; flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 6px; }
+  .legend i.line { width: 3px; height: 14px; border-radius: 1px; }
+  svg text { font-family: inherit; }
+  .tip { position: fixed; pointer-events: none; background: var(--surface-1); color: var(--text-primary);
+    border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12px; line-height: 1.5;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.15); z-index: 10; white-space: nowrap; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 7px 8px; border-bottom: 1px solid var(--grid); text-align: right; font-variant-numeric: tabular-nums; }
+  th { color: var(--text-secondary); font-weight: 500; font-size: 12px; }
+  td small { display: block; color: var(--text-secondary); font-size: 11px; }
+  .l { text-align: left; }
+  tfoot td { font-weight: 700; border-top: 2px solid var(--axis); }
+  .pos { color: var(--pos); } .neg { color: var(--neg); }
+  details summary { cursor: pointer; color: var(--text-secondary); font-size: 13px; margin-top: 8px; }
+  .watch ul { margin: 6px 0 0; padding-left: 18px; font-size: 14px; }
+  .muted { color: var(--text-secondary); font-size: 12px; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  .settings { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; font-size: 13px; color: var(--text-secondary);
+    padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 12px; }
+  .settings input { font: inherit; font-size: 13px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px;
+    background: var(--surface-1); color: var(--text-primary); }
+  button.btn, label.btn { appearance: none; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary);
+    font: inherit; font-size: 13px; padding: 7px 12px; border-radius: 8px; cursor: pointer; }
+  button.btn.primary { background: var(--accent); color: #fff; border-color: transparent; }
+  button.btn:hover, label.btn:hover { filter: brightness(0.96); }
+  .edit { min-width: 1180px; }
+  .edit input { width: 100%; font: inherit; font-size: 13px; padding: 5px 6px; border: 1px solid var(--border);
+    border-radius: 6px; background: var(--surface-1); color: var(--text-primary); text-align: right; }
+  .edit input.l { text-align: left; }
+  .edit input.bad { border-color: var(--bad-ink); background: var(--bad-bg); }
+  .edit input.auto { background: var(--grid); color: var(--text-secondary); border-style: dashed; cursor: not-allowed; }
+  .lockkey { display: inline-block; padding: 1px 8px; border: 1px dashed var(--axis); border-radius: 6px; background: var(--grid); }
+  .edit th.grp { text-align: center; font-weight: 600; border-bottom: 2px solid var(--axis); }
+  .edit .mockcol { background: rgba(244,114,48,0.07); }
+  .pill { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 10px; white-space: nowrap; }
+  .pill.hold { background: rgba(37,125,224,0.12); color: var(--accent); }
+  .pill.watch { background: var(--grid); color: var(--text-secondary); }
+  .pill.amb { background: var(--bad-bg); color: var(--bad-ink); }
+  .report { font-size: 13px; border-radius: 8px; padding: 10px 12px; background: var(--warn-bg); color: var(--warn-ink); margin-bottom: 12px; }
+  .report ul { margin: 4px 0 0; padding-left: 18px; }
+  .del { appearance: none; border: 0; background: none; color: var(--text-secondary); cursor: pointer; font-size: 16px; padding: 2px 6px; }
+  .del:hover { color: var(--bad-ink); }
+  .divbar { display: flex; gap: 2px; height: 8px; margin-top: 4px; }
+  .divbar span { display: block; height: 8px; border-radius: 2px; }
+  footer { color: var(--text-secondary); font-size: 12px; padding: 0 24px 24px; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<header>
+  <h1>캡틴 주식 대시보드</h1>
+  <div class="sub">기준일 <strong id="asOfLabel"></strong> · 환율 <strong id="fxLabel"></strong> · 데이터: <span id="sourceLabel"></span> <span id="sampleBadge" class="badge">가상 예시 데이터 — 실제 보유 아님</span></div>
+  <div id="firstUse" class="report" style="margin-top:12px" hidden>
+    <strong>처음 여셨나요?</strong> 지금 보이는 숫자는 가상 예시예요. 내 보유 내역을 보려면
+    <strong>🗂 보유 데이터 관리 → 📥 CSV 가져오기</strong>에서 <code>보유내역_사본.csv</code>(또는 구글 시트에서 내려받은 CSV)를 고르세요.
+    가져온 데이터는 <strong>이 브라우저 안에만</strong> 저장되고 인터넷으로 보내지지 않아요. 다른 PC·휴대폰에서는 한 번씩 다시 가져와야 해요.
+  </div>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="tab-dash" aria-selected="true" aria-controls="panel-dash">📊 대시보드</button>
+    <button class="tab" role="tab" id="tab-data" aria-selected="false" aria-controls="panel-data">🗂 보유 데이터 관리</button>
+  </div>
+</header>
+
+<!-- ───────── 탭 1: 대시보드 ───────── -->
+<main id="panel-dash" role="tabpanel" aria-labelledby="tab-dash">
+ <div class="layout">
+  <div class="col">
+    <div class="tiles" id="tiles"></div>
+
+    <section id="briefing">
+      <h2>시장 브리핑 <span class="muted" id="brDate"></span></h2>
+      <p class="muted" id="brEmpty" hidden>아직 브리핑이 없어요. “비서, 오늘 시장 브리핑해 줘”라고 말하면 만들어 드려요.</p>
+      <div id="brBody">
+      <p class="desc" id="brQuality"></p>
+      <div class="watch" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">
+        <div><strong>거시경제</strong><ul id="brMacro"></ul></div>
+        <div><strong>보유 종목 뉴스</strong><ul id="brHold"></ul></div>
+      </div>
+      <div style="margin-top:8px"><strong style="font-size:14px">지켜볼 것</strong> <span class="muted" id="brWatch"></span></div>
+      <div class="muted" style="margin-top:8px">자세히: <a id="brLink" href="#"></a> · 새 브리핑은 “비서, 오늘 시장 브리핑해 줘”라고 말하면 돼요.</div>
+      </div>
+    </section>
+
+    <section>
+      <h2>종목별 평가금액과 비중</h2>
+      <p class="desc">막대 = 평가금액(현재가 × 수량), 세로선 = 매수금액. 같은 티커는 합쳐서 보여 줘요. 막대에 마우스를 올리면 원화도 보여요.</p>
+      <div class="legend"><span><i style="background:var(--bar)"></i>평가금액</span><span><i class="line" style="background:var(--cost)"></i>매수금액</span></div>
+      <div id="chartValue"></div>
+    </section>
+
+    <section>
+      <h2>종목별 수익률</h2>
+      <p class="desc">0%를 기준으로 오른쪽은 이익, 왼쪽은 손실이에요.</p>
+      <div class="legend"><span><i style="background:var(--pos)"></i>이익 (+)</span><span><i style="background:var(--neg)"></i>손실 (−)</span></div>
+      <div id="chartReturn"></div>
+      <details>
+        <summary>표로 보기</summary>
+        <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th class="l">티커</th><th>수량</th><th>평단</th><th>현재가</th><th>매수금액</th><th>평가금액</th><th>손익</th><th>수익률</th><th>비중</th></tr></thead>
+          <tbody id="sumRows"></tbody>
+          <tfoot id="sumTotal"></tfoot>
+        </table>
+        </div>
+      </details>
+    </section>
+
+    <section class="watch">
+      <h2>관심 종목</h2>
+      <p class="desc">보유 데이터에서 수량과 평단이 모두 빈 티커예요.</p>
+      <div id="watchList" class="muted"></div>
+    </section>
+
+    <section>
+      <h2>데이터 상태</h2>
+      <ul class="muted" id="statusList" style="font-size:13px;margin:0;padding-left:18px"></ul>
+    </section>
+  </div>
+
+  <!-- 오른쪽: 배당 -->
+  <aside class="col">
+    <section>
+      <h2>배당금 (세후)</h2>
+      <p class="desc" id="divDesc"></p>
+      <h3>현재 배당 · 보유 수량 기준</h3>
+      <div class="tiles small" id="divNow"></div>
+      <h3>모의 배당 · 모의 수량 기준</h3>
+      <div class="tiles small" id="divMock"></div>
+      <h3>모의 반영 후 합계</h3>
+      <div class="tiles small" id="divSum"></div>
+      <h3>종목별 연 배당 (세후)</h3>
+      <div class="legend"><span><i style="background:var(--bar)"></i>현재</span><span><i style="background:var(--mock)"></i>모의</span></div>
+      <table>
+        <thead><tr><th class="l">티커</th><th>현재 연</th><th>모의 연</th></tr></thead>
+        <tbody id="divRows"></tbody>
+        <tfoot id="divTotal"></tfoot>
+      </table>
+      <p class="muted" style="margin-top:8px">모의 수량은 ‘보유 데이터 관리’ 탭 오른쪽 주황색 칸에서 입력해요.</p>
+    </section>
+  </aside>
+ </div>
+</main>
+
+<!-- ───────── 탭 2: 보유 데이터 관리 ───────── -->
+<main id="panel-data" role="tabpanel" aria-labelledby="tab-data" hidden>
+  <section>
+    <h2>보유 데이터 (원장)</h2>
+    <p class="desc">티커 추가·삭제·수정을 하면 바로 저장되고 대시보드에도 바로 반영돼요. 저장은 지금 쓰는 브라우저 안에만 돼요(인터넷으로 보내지 않아요). 백업과 AI 작업용으로 <strong>CSV 내보내기</strong>를 눌러 PC의 <code>My Agent/stock-analysis/02_자료/보유내역_사본.csv</code>로 저장해 주세요.</p>
+    <div class="toolbar">
+      <button class="btn primary" id="addRow">＋ 종목 추가</button>
+      <label class="btn">📥 CSV 가져오기 (구글 시트)<input type="file" id="importFile" accept=".csv,text/csv" hidden></label>
+      <button class="btn" id="exportCsv">📤 CSV 내보내기</button>
+      <button class="btn" id="resetSample">↺ 가상 예시로 되돌리기</button>
+    </div>
+    <div class="settings">
+      <label>기준일 <input type="date" id="asOfInput"></label>
+      <label>환율 ₩/$ <input type="text" inputmode="decimal" id="fxInput" style="width:90px;text-align:right"></label>
+      <label>환율 기준 <input type="text" id="fxNoteInput" style="width:200px"></label>
+      <label>배당 세율 % <input type="text" inputmode="decimal" id="taxInput" style="width:60px;text-align:right"></label>
+    </div>
+    <div id="importReport" hidden></div>
+    <div style="overflow-x:auto">
+      <table class="edit">
+        <thead>
+          <tr><th class="grp l" colspan="4">종목</th><th class="grp" colspan="3">보유</th><th class="grp" colspan="2">배당 정보</th><th class="grp mockcol" colspan="2">모의 배당</th><th colspan="2"></th></tr>
+          <tr><th class="l" style="width:7%">티커</th><th class="l" style="width:6%">거래소</th><th class="l" style="width:17%">기업명</th><th class="l" style="width:7%">증권사</th>
+              <th style="width:7%">수량</th><th style="width:8%">평단(USD)</th><th style="width:8%">현재가(USD)</th>
+              <th style="width:8%">주당 연배당(USD)</th><th class="l" style="width:9%">배당주기</th>
+              <th class="mockcol" style="width:8%">모의 수량</th><th class="mockcol" style="width:9%">모의 연배당(세후)</th>
+              <th class="l" style="width:5%">상태</th><th style="width:3%"></th></tr>
+        </thead>
+        <tbody id="editRows"></tbody>
+      </table>
+    </div>
+    <p class="muted" style="margin-top:10px">상태 규칙 — <span class="pill hold">보유</span> 수량·평단이 모두 있음 · <span class="pill watch">관심</span> 수량·평단이 모두 빔 · <span class="pill amb">애매함</span> 둘 중 하나만 있음(차트에서 빠짐. 고치거나 삭제하세요). CSV를 가져올 때 애매한 줄은 자동으로 지워져요.<br>
+    <span class="lockkey">회색 점선 칸</span> = 자동으로 받아 온 값(현재가·주당 연배당·배당주기). 수정할 수 없어요. 자동으로 못 받아 온 칸만 직접 입력해요. <span id="autoInfo"></span><br>
+    모의 수량은 보유 여부와 상관없이 ‘이만큼 더 산다면’을 계산해요. 모의 연배당 = 모의 수량 × 주당 연배당 × (1 − 세율). 모의 매수금액 = 모의 수량 × 현재가.</p>
+  </section>
+</main>
+
+<footer>투자 권유가 아닌 정보 정리예요. 매매 판단은 캡틴이 해요. · 공개 웹페이지지만 보유 데이터는 각 브라우저 안에만 저장되고, 이 페이지가 외부로 보내는 데이터는 없어요.</footer>
+<div class="tip" id="tip" hidden></div>
+</div>
+
+<script src="briefing_data.js"></script>
+<script src="market_data.js"></script>
+<script>
+"use strict";
+// ───────── 저장소 ─────────
+const STORE_KEY = "captain-holdings-v3";
+// ⚠ 공개 웹페이지(GitHub Pages)용 파일이다. 이 파일에는 캡틴의 실제 보유 내역을 절대 넣지 않는다.
+// 실제 보유 내역은 각 브라우저의 '보유 데이터 관리' 탭에서 CSV를 가져오면 그 브라우저 안에만 저장된다.
+// 아래는 화면을 보여 주기 위한 가상 예시(TSTA·TSTB·TSTC는 실제 종목 아님)다.
+const SAMPLE = {
+  source: "가상 예시 — 내 보유 내역은 ‘보유 데이터 관리’ 탭에서 CSV 가져오기", sample: true, asOf: "",
+  fx: 1326.78, fxNote: "기본값 — 관리 탭에서 바꿀 수 있어요", tax: 15,
+  rows: [
+    { ticker: "TSTA", exchange: "-", name: "가상종목 A", broker: "가상", qty: 10, avg: 150.00, price: 180.00, div: 2.00, freq: "Quarterly", mockQty: null },
+    { ticker: "TSTB", exchange: "-", name: "가상종목 B", broker: "가상", qty: 5,  avg: 400.00, price: 360.00, div: null, freq: "",          mockQty: null },
+    { ticker: "TSTC", exchange: "-", name: "가상종목 C", broker: "가상", qty: 20, avg: 50.00,  price: 55.50,  div: 3.00, freq: "Monthly",   mockQty: 100 }
+  ]
+};
+let state = load();
+function load() {
+  try { const s = JSON.parse(localStorage.getItem(STORE_KEY)); if (s && Array.isArray(s.rows)) return s; } catch (e) {}
+  return structuredClone(SAMPLE);
+}
+function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {} }
+function markEdited() { if (state.sample) { state.sample = false; state.source = "캡틴 직접 수정"; } }
+
+// ───────── 공통 ─────────
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const has = v => v !== null && v !== undefined && v !== "" && !Number.isNaN(v);
+const usd = n => (n < 0 ? "−$" : "$") + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const usd0 = n => (n < 0 ? "−$" : "$") + Math.abs(n).toLocaleString("en-US", { maximumFractionDigits: 0 });
+const fx = () => has(state.fx) && state.fx > 0 ? state.fx : null;
+const krw = n => fx() === null ? "₩?" : (n < 0 ? "−₩" : "₩") + Math.round(Math.abs(n * fx())).toLocaleString("ko-KR");
+const both = n => `${usd(n)} (${krw(n)})`;
+const pct = n => (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toFixed(2) + "%";
+const sign = n => n > 0 ? "pos" : n < 0 ? "neg" : "";
+const keep = () => 1 - (has(state.tax) ? state.tax : 15) / 100;
+
+// ───────── 자동 값 (market_data.js) ─────────
+// 자동으로 받아 온 현재가·주당 연배당·배당주기가 있으면 그 값을 쓰고, 관리 탭에서 수정할 수 없게 잠근다.
+// 자동 값이 없는 칸만 캡틴이 직접 입력한다. (캡틴이 입력해 둔 값은 지우지 않고, 자동 값이 사라지면 다시 쓰인다.)
+const AUTO_KEYS = ["price", "div", "freq"];
+const M = () => window.MARKET && window.MARKET.quotes ? window.MARKET : null;
+function autoVal(r, k) {
+  const m = M(); if (!m || !r.ticker) return undefined;
+  const q = m.quotes[r.ticker.toUpperCase()];
+  return q && has(q[k]) ? q[k] : undefined;
+}
+const isAuto = (r, k) => AUTO_KEYS.includes(k) && autoVal(r, k) !== undefined;
+const eff = (r, k) => isAuto(r, k) ? autoVal(r, k) : r[k];
+
+function rowStatus(r) {
+  if (!r.ticker) return "amb";
+  const q = has(r.qty) && r.qty > 0, a = has(r.avg) && r.avg > 0;
+  if (q && a) return "hold";
+  if (!q && !a) return "watch";
+  return "amb";
+}
+
+// 같은 티커는 합쳐서 계산
+function aggregate(rows) {
+  const map = new Map();
+  for (const r of rows) {
+    if (rowStatus(r) !== "hold") continue;
+    const t = r.ticker.toUpperCase();
+    const g = map.get(t) || { ticker: t, qty: 0, cost: 0, value: 0, priceMissing: false, price: null };
+    g.qty += r.qty; g.cost += r.qty * r.avg;
+    const p = eff(r, "price");
+    if (has(p) && p > 0) { g.value += r.qty * p; g.price = p; } else { g.priceMissing = true; }
+    map.set(t, g);
+  }
+  const list = [...map.values()].filter(g => !g.priceMissing);
+  const missing = [...map.values()].filter(g => g.priceMissing).map(g => g.ticker);
+  const totValue = list.reduce((s, g) => s + g.value, 0);
+  list.forEach(g => { g.avg = g.cost / g.qty; g.pl = g.value - g.cost; g.ret = g.pl / g.cost * 100; g.weight = totValue ? g.value / totValue * 100 : 0; });
+  list.sort((a, b) => b.value - a.value);
+  const totCost = list.reduce((s, g) => s + g.cost, 0);
+  return { list, missing, totCost, totValue, totPl: totValue - totCost, totRet: totCost ? (totValue - totCost) / totCost * 100 : 0 };
+}
+
+// 배당: 세후 연배당 = 수량 × 주당 연배당 × (1 − 세율)
+function dividends(rows) {
+  const k = keep(), map = new Map(); let now = 0, mock = 0, mockCost = 0; const noPrice = [];
+  for (const r of rows) {
+    if (!r.ticker) continue;
+    const t = r.ticker.toUpperCase(), dv0 = eff(r, "div"), d = has(dv0) && dv0 > 0 ? dv0 : 0, p = eff(r, "price");
+    const g = map.get(t) || { ticker: t, now: 0, mock: 0 };
+    if (rowStatus(r) === "hold") { const v = r.qty * d * k; g.now += v; now += v; }
+    if (has(r.mockQty) && r.mockQty > 0) {
+      const v = r.mockQty * d * k; g.mock += v; mock += v;
+      if (has(p) && p > 0) mockCost += r.mockQty * p; else noPrice.push(t);
+    }
+    map.set(t, g);
+  }
+  const list = [...map.values()].filter(g => g.now > 0 || g.mock > 0).sort((a, b) => (b.now + b.mock) - (a.now + a.mock));
+  return { list, now, mock, mockCost, noPrice };
+}
+
+// ───────── 툴팁 ─────────
+const tip = $("tip");
+function showTip(e, html) { tip.innerHTML = html; tip.hidden = false; moveTip(e); }
+function moveTip(e) {
+  const pad = 14, w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = e.clientX + pad, y = e.clientY + pad;
+  if (x + w > innerWidth - 8) x = e.clientX - w - pad;
+  if (y + h > innerHeight - 8) y = e.clientY - h - pad;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+function hideTip() { tip.hidden = true; }
+function tipHtml(g) {
+  return `<strong>${esc(g.ticker)}</strong><br>평가금액 ${both(g.value)} · 비중 ${g.weight.toFixed(2)}%<br>매수금액 ${both(g.cost)}<br>손익 ${both(g.pl)} · 수익률 ${pct(g.ret)}<br>수량 ${g.qty} · 평단 ${usd(g.avg)} · 현재가 ${usd(g.price)}`;
+}
+function bindTips(container, list) {
+  container.querySelectorAll("[data-i]").forEach(el => {
+    const g = list[+el.dataset.i];
+    el.addEventListener("mouseenter", e => showTip(e, tipHtml(g)));
+    el.addEventListener("mousemove", moveTip);
+    el.addEventListener("mouseleave", hideTip);
+  });
+}
+
+// ───────── 차트 (SVG, 외부 라이브러리 없음) ─────────
+const ROW_H = 30, BAR_H = 16, LABEL_W = 64;
+function niceMax(v) { if (v <= 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))); for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= v) return m * p; return 10 * p; }
+
+function chartValue(el, agg) {
+  const { list } = agg;
+  if (!list.length) { el.innerHTML = `<p class="muted">보유 종목이 없어요. ‘보유 데이터 관리’ 탭에서 추가하거나 CSV를 가져오세요.</p>`; return; }
+  const W = Math.max(el.clientWidth, 320), RIGHT = 130, plotW = W - LABEL_W - RIGHT, top = 18;
+  const H = top + list.length * ROW_H + 6;
+  const max = niceMax(Math.max(...list.map(g => Math.max(g.value, g.cost))));
+  const x = v => LABEL_W + v / max * plotW;
+  let s = `<svg width="${W}" height="${H}" role="img" aria-label="종목별 평가금액 막대 그래프">`;
+  for (let i = 0; i <= 4; i++) {
+    const v = max * i / 4, gx = x(v);
+    s += `<line x1="${gx}" y1="${top - 4}" x2="${gx}" y2="${H - 6}" stroke="var(--grid)" stroke-width="1"/>`;
+    s += `<text x="${gx}" y="${top - 8}" font-size="11" fill="var(--text-secondary)" text-anchor="${i === 0 ? "start" : i === 4 ? "end" : "middle"}">${usd0(v)}</text>`;
+  }
+  list.forEach((g, i) => {
+    const y = top + i * ROW_H + (ROW_H - BAR_H) / 2, w = Math.max(x(g.value) - LABEL_W, 1);
+    s += `<g data-i="${i}">`;
+    s += `<rect x="0" y="${top + i * ROW_H}" width="${W}" height="${ROW_H}" fill="transparent"/>`;
+    s += `<text x="${LABEL_W - 8}" y="${y + BAR_H / 2 + 4}" font-size="12" font-weight="600" fill="var(--text-primary)" text-anchor="end">${esc(g.ticker)}</text>`;
+    s += `<path d="M${LABEL_W},${y} h${Math.max(w - 4, 0)} a4,4 0 0 1 4,4 v${BAR_H - 8} a4,4 0 0 1 -4,4 h${-Math.max(w - 4, 0)} z" fill="var(--bar)"/>`;
+    const cx = x(g.cost);
+    s += `<line x1="${cx}" y1="${y - 4}" x2="${cx}" y2="${y + BAR_H + 4}" stroke="var(--cost)" stroke-width="2"/>`;
+    const lx = Math.max(x(g.value), cx) + 8;
+    s += `<text x="${lx}" y="${y + BAR_H / 2 + 4}" font-size="12" fill="var(--text-primary)">${usd0(g.value)} <tspan fill="var(--text-secondary)">· ${g.weight.toFixed(1)}%</tspan></text>`;
+    s += `</g>`;
+  });
+  s += `<line x1="${LABEL_W}" y1="${top - 4}" x2="${LABEL_W}" y2="${H - 6}" stroke="var(--axis)" stroke-width="1"/></svg>`;
+  el.innerHTML = s; bindTips(el, list);
+}
+
+function chartReturn(el, agg) {
+  const list = [...agg.list].sort((a, b) => b.ret - a.ret);
+  if (!list.length) { el.innerHTML = ""; return; }
+  const W = Math.max(el.clientWidth, 320), RIGHT = 70, LEFTPAD = 70, top = 18;
+  const H = top + list.length * ROW_H + 6;
+  const m = niceMax(Math.max(...list.map(g => Math.abs(g.ret)), 1));
+  const minV = Math.min(...list.map(g => g.ret)) < 0 ? -m : 0, maxV = Math.max(...list.map(g => g.ret)) > 0 ? m : 0;
+  const plotL = LABEL_W + (minV < 0 ? LEFTPAD : 0), plotR = W - RIGHT;
+  const x = v => plotL + (v - minV) / ((maxV - minV) || 1) * (plotR - plotL);
+  const zx = x(0);
+  let s = `<svg width="${W}" height="${H}" role="img" aria-label="종목별 수익률 막대 그래프">`;
+  const ticks = minV < 0 && maxV > 0 ? [minV, minV / 2, 0, maxV / 2, maxV] : minV < 0 ? [minV, minV / 2, 0] : [0, maxV / 2, maxV];
+  ticks.forEach(v => {
+    s += `<line x1="${x(v)}" y1="${top - 4}" x2="${x(v)}" y2="${H - 6}" stroke="var(--grid)" stroke-width="1"/>`;
+    s += `<text x="${x(v)}" y="${top - 8}" font-size="11" fill="var(--text-secondary)" text-anchor="middle">${v === 0 ? "0%" : pct(v).replace(".00", "")}</text>`;
+  });
+  list.forEach((g, i) => {
+    const y = top + i * ROW_H + (ROW_H - BAR_H) / 2, xv = x(g.ret), w = Math.abs(xv - zx), r = Math.min(4, w);
+    s += `<g data-i="${agg.list.indexOf(g)}">`;
+    s += `<rect x="0" y="${top + i * ROW_H}" width="${W}" height="${ROW_H}" fill="transparent"/>`;
+    s += `<text x="${LABEL_W - 8}" y="${y + BAR_H / 2 + 4}" font-size="12" font-weight="600" fill="var(--text-primary)" text-anchor="end">${esc(g.ticker)}</text>`;
+    if (g.ret >= 0) {
+      s += `<path d="M${zx},${y} h${Math.max(w - r, 0)} a${r},${r} 0 0 1 ${r},${r} v${BAR_H - 2 * r} a${r},${r} 0 0 1 ${-r},${r} h${-Math.max(w - r, 0)} z" fill="var(--pos)"/>`;
+      s += `<text x="${xv + 6}" y="${y + BAR_H / 2 + 4}" font-size="12" fill="var(--text-primary)">${pct(g.ret)}</text>`;
+    } else {
+      s += `<path d="M${zx},${y} h${-Math.max(w - r, 0)} a${r},${r} 0 0 0 ${-r},${r} v${BAR_H - 2 * r} a${r},${r} 0 0 0 ${r},${r} h${Math.max(w - r, 0)} z" fill="var(--neg)"/>`;
+      s += `<text x="${xv - 6}" y="${y + BAR_H / 2 + 4}" font-size="12" fill="var(--text-primary)" text-anchor="end">${pct(g.ret)}</text>`;
+    }
+    s += `</g>`;
+  });
+  s += `<line x1="${zx}" y1="${top - 4}" x2="${zx}" y2="${H - 6}" stroke="var(--axis)" stroke-width="1.5"/></svg>`;
+  el.innerHTML = s; bindTips(el, agg.list);
+}
+
+// ───────── 대시보드 그리기 ─────────
+const tile = (label, n, cls, note, money = true) =>
+  `<div class="tile"><div class="label">${label}</div><div class="value ${cls}">${money ? usd(n) : n}</div>${money ? `<div class="krw">(${krw(n)})</div>` : ""}${note ? `<div class="note">${note}</div>` : ""}</div>`;
+const cell2 = n => `${usd(n)}<small>${krw(n)}</small>`;
+
+function renderDash() {
+  const agg = aggregate(state.rows), dv = dividends(state.rows);
+  $("asOfLabel").textContent = state.asOf || "미입력";
+  $("fxLabel").textContent = fx() ? `₩${fx().toLocaleString("ko-KR", { maximumFractionDigits: 2 })}/$` : "미입력";
+  $("sourceLabel").textContent = state.source || "";
+  $("sampleBadge").hidden = !state.sample;
+  $("firstUse").hidden = !state.sample;
+  $("tiles").innerHTML =
+    tile("총 평가금액", agg.totValue, "", `${agg.list.length}종목`) +
+    tile("총 매수금액", agg.totCost, "", "평단 × 수량") +
+    tile("총 손익", agg.totPl, sign(agg.totPl), agg.totPl >= 0 ? "▲ 이익" : "▼ 손실") +
+    `<div class="tile"><div class="label">총 수익률</div><div class="value ${sign(agg.totRet)}">${pct(agg.totRet)}</div><div class="note">손익 ÷ 매수금액</div></div>`;
+  chartValue($("chartValue"), agg);
+  chartReturn($("chartReturn"), agg);
+  $("sumRows").innerHTML = agg.list.map(g => `<tr><td class="l">${esc(g.ticker)}</td><td>${g.qty}</td><td>${usd(g.avg)}</td><td>${usd(g.price)}</td><td>${cell2(g.cost)}</td><td>${cell2(g.value)}</td><td class="${sign(g.pl)}">${cell2(g.pl)}</td><td class="${sign(g.ret)}">${pct(g.ret)}</td><td>${g.weight.toFixed(2)}%</td></tr>`).join("");
+  $("sumTotal").innerHTML = `<tr><td class="l">합계</td><td></td><td></td><td></td><td>${cell2(agg.totCost)}</td><td>${cell2(agg.totValue)}</td><td class="${sign(agg.totPl)}">${cell2(agg.totPl)}</td><td class="${sign(agg.totRet)}">${pct(agg.totRet)}</td><td>100%</td></tr>`;
+
+  // 배당 패널
+  const yieldNow = agg.totValue ? dv.now / agg.totValue * 100 : 0;
+  $("divDesc").textContent = `세후 = 수량 × 주당 연배당 × ${(keep() * 100).toFixed(0)}% (세율 ${has(state.tax) ? state.tax : 15}%). 월 = 연 ÷ 12 평균이며 실제 지급 주기와 다를 수 있어요.`;
+  $("divNow").innerHTML = tile("연 배당", dv.now, "", `시가배당률 ${yieldNow.toFixed(2)}%`) + tile("월 평균", dv.now / 12, "", "");
+  $("divMock").innerHTML = tile("연 배당", dv.mock, "", "") + tile("월 평균", dv.mock / 12, "", "") +
+    `<div class="tile" style="grid-column:1/-1"><div class="label">모의 매수 필요금액</div><div class="value">${usd(dv.mockCost)}</div><div class="krw">(${krw(dv.mockCost)})</div><div class="note">모의 수량 × 현재가${dv.noPrice.length ? ` · 현재가 없어 빠짐: ${dv.noPrice.map(esc).join(", ")}` : ""}</div></div>`;
+  $("divSum").innerHTML = tile("연 배당", dv.now + dv.mock, "", "") + tile("월 평균", (dv.now + dv.mock) / 12, "", "");
+  const mx = Math.max(...dv.list.map(g => g.now + g.mock), 0.01);
+  $("divRows").innerHTML = dv.list.map(g => `<tr><td class="l">${esc(g.ticker)}<div class="divbar">${g.now > 0 ? `<span style="width:${g.now / mx * 100}%;background:var(--bar)"></span>` : ""}${g.mock > 0 ? `<span style="width:${g.mock / mx * 100}%;background:var(--mock)"></span>` : ""}</div></td><td>${g.now ? cell2(g.now) : "−"}</td><td>${g.mock ? cell2(g.mock) : "−"}</td></tr>`).join("")
+    || `<tr><td colspan="3" class="l muted">배당 정보가 있는 종목이 없어요.</td></tr>`;
+  $("divTotal").innerHTML = `<tr><td class="l">합계</td><td>${cell2(dv.now)}</td><td>${cell2(dv.mock)}</td></tr>`;
+
+  const B = window.BRIEFING;
+  $("brEmpty").hidden = !!B; $("brBody").hidden = !B;
+  if (B) {
+    $("brDate").textContent = `· ${B.date}`;
+    $("brQuality").textContent = B.quality || "";
+    $("brMacro").innerHTML = (B.macro || []).map(t => `<li>${esc(t)}</li>`).join("");
+    $("brHold").innerHTML = (B.holdings || []).length ? B.holdings.map(([t, s]) => `<li><strong>${esc(t)}</strong> ${esc(s)}</li>`).join("") : `<li class="muted">공개 페이지에는 보유 종목 이름을 싣지 않아요. 아래 ‘브리핑 전체’에서 확인하세요.</li>`;
+    $("brWatch").textContent = (B.watch || []).join(" · ");
+    $("brLink").textContent = B.fileLabel || B.file; $("brLink").href = B.file; $("brLink").target = "_blank"; $("brLink").rel = "noopener";
+  }
+
+  const watch = [...new Set(state.rows.filter(r => rowStatus(r) === "watch" && r.ticker).map(r => r.ticker.toUpperCase()))];
+  $("watchList").innerHTML = watch.length ? watch.map(t => `<span class="pill watch" style="font-size:13px;margin:0 6px 6px 0">${esc(t)}</span>`).join("") : "관심 종목이 없어요.";
+  const amb = state.rows.filter(r => rowStatus(r) === "amb").length;
+  $("statusList").innerHTML = [
+    `보유 데이터: ${esc(state.source)}${state.sample ? " — 가상 예시예요. ‘보유 데이터 관리’ 탭에서 CSV를 가져오면 내 보유 내역으로 바뀌어요." : ""}`,
+    M() ? `현재가·배당: 자동 값 우선 (${esc(M().source)} · 기준 ${esc(M().asOf)}). 자동 값이 없는 티커는 직접 입력한 값.`
+        : `현재가·배당: 직접 입력한 값(구글 시트 값 옮김). 기준일 ${esc(state.asOf || "미입력")}. 자동 값 연결 전이며 실시간 시세 아님.`,
+    `환율: ${fx() ? "₩" + fx().toLocaleString("ko-KR", { maximumFractionDigits: 2 }) + "/$" : "미입력"} (${esc(state.fxNote || "기준 미입력")}). 실시간 환율 아님 — 관리 탭에서 바꿀 수 있어요.`,
+    agg.missing.length ? `현재가가 비어서 차트에서 빠진 티커: ${agg.missing.map(esc).join(", ")}` : `현재가 누락: 없음`,
+    amb ? `애매한 줄 ${amb}개가 차트에서 빠졌어요. ‘보유 데이터 관리’ 탭에서 고치거나 삭제하세요.` : `애매한 줄: 없음`
+  ].map(t => `<li>${t}</li>`).join("");
+}
+
+// ───────── 데이터 관리 탭 ─────────
+const FIELDS = [
+  { k: "ticker", cls: "l", type: "text" }, { k: "exchange", cls: "l", type: "text" }, { k: "name", cls: "l", type: "text" },
+  { k: "broker", cls: "l", type: "text" }, { k: "qty", type: "num" }, { k: "avg", type: "num" }, { k: "price", type: "num" },
+  { k: "div", type: "num" }, { k: "freq", cls: "l", type: "text" }, { k: "mockQty", type: "num", td: "mockcol" }
+];
+const PILL = { hold: ["hold", "보유"], watch: ["watch", "관심"], amb: ["amb", "애매함"] };
+function renderEdit() {
+  $("asOfInput").value = state.asOf || "";
+  $("fxInput").value = has(state.fx) ? state.fx : "";
+  $("fxNoteInput").value = state.fxNote || "";
+  $("taxInput").value = has(state.tax) ? state.tax : "";
+  const k = keep(), m = M();
+  $("autoInfo").textContent = m ? `자동 값 출처: ${m.source} · 기준 ${m.asOf}` : "지금은 자동 값이 없어서 모든 칸을 직접 입력해요.";
+  $("editRows").innerHTML = state.rows.map((r, i) => {
+    const [pc, pl] = PILL[rowStatus(r)];
+    const cells = FIELDS.map(f => {
+      const auto = isAuto(r, f.k), v = auto ? autoVal(r, f.k) : r[f.k], bad = !auto && f.type === "num" && has(v) && v < 0;
+      const lock = auto ? ` readonly tabindex="-1" title="자동 값 (${esc(M().source)} · ${esc(M().asOf)}) — 수정할 수 없어요"` : "";
+      return `<td class="${f.td || ""}"><input class="${f.cls || ""}${bad ? " bad" : ""}${auto ? " auto" : ""}" data-r="${i}" data-k="${f.k}" data-t="${f.type}" value="${esc(has(v) ? v : "")}" ${f.type === "num" ? 'inputmode="decimal"' : ""} aria-label="${f.k}${auto ? " (자동)" : ""}"${lock}></td>`;
+    }).join("");
+    const dv = eff(r, "div"), md = has(r.mockQty) && r.mockQty > 0 && has(dv) ? r.mockQty * dv * k : null;
+    return `<tr>${cells}<td class="mockcol">${md !== null ? usd(md) : "−"}</td><td class="l"><span class="pill ${pc}">${pl}</span></td><td><button class="del" data-del="${i}" title="이 줄 삭제" aria-label="삭제">✕</button></td></tr>`;
+  }).join("") || `<tr><td colspan="13" class="l muted">데이터가 없어요. ‘＋ 종목 추가’를 누르세요.</td></tr>`;
+}
+function parseNum(s) {
+  if (s === null || s === undefined) return null;
+  let t = String(s).trim();
+  if (t === "" || t === "-" || t === "—") return null;
+  let neg = false;
+  if (/^\(.*\)$/.test(t)) { neg = true; t = t.slice(1, -1); }
+  t = t.replace(/[$₩,%\s]/g, "").replace(/^−/, "-");
+  const n = parseFloat(t);
+  return Number.isNaN(n) ? null : (neg ? -n : n);
+}
+$("editRows").addEventListener("change", e => {
+  const el = e.target; if (!el.dataset.k || el.readOnly) return;
+  const r = state.rows[+el.dataset.r];
+  r[el.dataset.k] = el.dataset.t === "num" ? parseNum(el.value) : (el.dataset.k === "ticker" ? el.value.trim().toUpperCase() : el.value.trim());
+  markEdited(); save(); renderEdit(); renderDash();
+});
+$("editRows").addEventListener("click", e => {
+  const b = e.target.closest("[data-del]"); if (!b) return;
+  const r = state.rows[+b.dataset.del];
+  if (!confirm(`${r.ticker || "(티커 없음)"} 줄을 삭제할까요?`)) return;
+  state.rows.splice(+b.dataset.del, 1); markEdited(); save(); renderEdit(); renderDash();
+});
+$("addRow").addEventListener("click", () => {
+  state.rows.push({ ticker: "", exchange: "", name: "", broker: "", qty: null, avg: null, price: null, div: null, freq: "", mockQty: null });
+  markEdited(); save(); renderEdit();
+  const inputs = $("editRows").querySelectorAll('input[data-k="ticker"]'); inputs[inputs.length - 1].focus();
+});
+$("asOfInput").addEventListener("change", e => { state.asOf = e.target.value; markEdited(); save(); renderDash(); });
+$("fxInput").addEventListener("change", e => { state.fx = parseNum(e.target.value); markEdited(); save(); renderEdit(); renderDash(); });
+$("fxNoteInput").addEventListener("change", e => { state.fxNote = e.target.value.trim(); markEdited(); save(); renderDash(); });
+$("taxInput").addEventListener("change", e => { state.tax = parseNum(e.target.value); markEdited(); save(); renderEdit(); renderDash(); });
+$("resetSample").addEventListener("click", () => {
+  if (!confirm("지금 이 브라우저의 데이터를 지우고 가상 예시로 되돌릴까요? 먼저 CSV로 내보내 두는 걸 추천해요.")) return;
+  state = structuredClone(SAMPLE); save(); $("importReport").hidden = true; renderEdit(); renderDash();
+});
+
+// ───────── CSV 가져오기 / 내보내기 ─────────
+function parseCSV(text) {
+  const rows = []; let row = [], cell = "", q = false;
+  text = text.replace(/^﻿/, "");
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === ",") { row.push(cell); cell = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
+    else cell += c;
+  }
+  if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+const HEADERS = {
+  ticker: ["ticker", "티커"], exchange: ["거래소", "exchange"], name: ["기업명", "이름", "name"],
+  broker: ["거래", "증권사", "broker"], qty: ["수량", "qty"], avg: ["매수", "평단", "매수가", "avg"], price: ["현재가", "price"],
+  div: ["배당금", "주당연배당", "div"], freq: ["배당주기", "freq"], mockQty: ["모의수량", "모의 수량", "mockqty"]
+};
+// 구글 시트 CSV → 보유 데이터. 애매한 줄(수량·평단 중 하나만 있음)은 지움.
+// 시트의 두 번째 '매수' 칸(모의 배당금 아래)은 모의 수량으로 읽음.
+function importSheetCSV(text) {
+  const table = parseCSV(text);
+  const norm = s => String(s || "").trim().toLowerCase();
+  const hi = table.findIndex(r => r.some(c => HEADERS.ticker.includes(norm(c))));
+  if (hi < 0) throw new Error("‘Ticker’ 제목 칸을 찾지 못했어요. 보유 내역 탭을 CSV로 내려받았는지 확인해 주세요.");
+  const head = table[hi].map(norm), col = {};
+  for (const [k, names] of Object.entries(HEADERS)) col[k] = head.findIndex(h => names.includes(h));
+  if (col.mockQty < 0 && col.avg >= 0) col.mockQty = head.findIndex((h, i) => i > col.avg && h === "매수");
+  if (col.qty < 0 || col.avg < 0) throw new Error("‘수량’ 또는 ‘매수’ 칸을 찾지 못했어요.");
+  const kept = [], removed = [], blank = [];
+  table.slice(hi + 1).forEach((r, i) => {
+    const get = k => col[k] >= 0 ? (r[col[k]] ?? "").trim() : "";
+    const ticker = get("ticker").toUpperCase();
+    if (!ticker) { if (r.some(c => c.trim())) blank.push(hi + i + 2); return; }
+    const row = { ticker, exchange: get("exchange"), name: get("name"), broker: get("broker"),
+      qty: parseNum(get("qty")), avg: parseNum(get("avg")), price: parseNum(get("price")),
+      div: parseNum(get("div")), freq: get("freq") === "-" ? "" : get("freq"), mockQty: parseNum(get("mockQty")) };
+    if (row.qty === 0) row.qty = null;
+    if (row.avg === 0) row.avg = null;
+    if (row.mockQty === 0) row.mockQty = null;
+    const st = rowStatus(row);
+    if (st === "amb") removed.push(`${ticker}${row.broker ? " (" + row.broker + ")" : ""} — ${has(row.qty) ? "평단 없음" : "수량 없음"}`);
+    else { if (st === "watch") row.broker = ""; kept.push(row); }
+  });
+  return { kept, removed, blank };
+}
+$("importFile").addEventListener("change", async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const res = importSheetCSV(await f.text());
+    if (!confirm(`가져올 줄 ${res.kept.length}개, 지울 애매한 줄 ${res.removed.length}개예요. 지금 보유 데이터를 이걸로 바꿀까요? (환율·세율 설정은 그대로 둬요)`)) return;
+    state = { ...state, source: `구글 시트 CSV (${f.name})`, sample: false, asOf: new Date().toISOString().slice(0, 10), rows: res.kept };
+    save();
+    const box = $("importReport"); box.hidden = false;
+    box.innerHTML = `<div class="report"><strong>가져오기 완료</strong> — 보유 ${res.kept.filter(r => rowStatus(r) === "hold").length}줄, 관심 ${res.kept.filter(r => rowStatus(r) === "watch").length}줄.
+      ${res.removed.length ? `<br>지운 애매한 줄 ${res.removed.length}개:<ul>${res.removed.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}
+      기준일을 오늘로 넣었어요. 시트를 내려받은 날짜가 다르면 바꿔 주세요. 환율도 확인해 주세요.</div>`;
+    renderEdit(); renderDash();
+  } catch (err) { alert(err.message); }
+  finally { e.target.value = ""; }
+});
+function toCSV(rows) {
+  const q = v => { const s = has(v) ? String(v) : ""; return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const head = ["Ticker", "거래소", "기업명", "거래", "수량", "매수", "현재가", "배당금", "배당주기", "모의수량"];
+  return "﻿" + [head.join(","), ...rows.map(r => [r.ticker, r.exchange, r.name, r.broker, r.qty, r.avg, eff(r, "price"), eff(r, "div"), eff(r, "freq"), r.mockQty].map(q).join(","))].join("\r\n");
+}
+$("exportCsv").addEventListener("click", () => {
+  const blob = new Blob([toCSV(state.rows)], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "보유내역_사본.csv"; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+
+// ───────── 탭 전환 ─────────
+function showTab(which) {
+  const dash = which === "dash";
+  $("tab-dash").setAttribute("aria-selected", dash); $("tab-data").setAttribute("aria-selected", !dash);
+  $("panel-dash").hidden = !dash; $("panel-data").hidden = dash;
+  if (dash) renderDash(); else renderEdit();
+}
+$("tab-dash").addEventListener("click", () => showTab("dash"));
+$("tab-data").addEventListener("click", () => showTab("data"));
+addEventListener("resize", () => { if (!$("panel-dash").hidden) renderDash(); });
+
+// 시험용으로 노출
+window.__dash = { aggregate, dividends, importSheetCSV, parseNum, rowStatus, get state() { return state; } };
+renderDash();
+</script>
+</body>
+</html>
