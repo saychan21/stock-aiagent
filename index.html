@@ -107,6 +107,16 @@
   .lockkey { display: inline-block; padding: 1px 8px; border: 1px dashed var(--axis); border-radius: 6px; background: var(--grid); }
   .edit th.grp { text-align: center; font-weight: 600; border-bottom: 2px solid var(--axis); }
   .edit .mockcol { background: rgba(244,114,48,0.07); }
+  /* 운용 점검 탭 */
+  #deskMemo ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.6; }
+  table.desk td small { text-align: right; }
+  table.desk td.l small { text-align: left; margin-top: 3px; }
+  .sig { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 10px; border: 1px solid var(--axis); color: var(--text-primary); white-space: nowrap; margin: 1px 0; }
+  .sig::before { content: "● "; color: var(--text-secondary); }
+  .sig-loss::before, .sig-dd::before { content: "▼ "; color: var(--neg); }
+  .sig-conc::before { content: "◆ "; color: var(--mock); }
+  .sig-exdiv::before { content: "📅 "; }
+  #deskWeight .seglab { font-size: 12px; fill: #fff; font-weight: 600; } #deskWeight .axl2 { font-size: 11px; fill: var(--text-secondary); }
   /* 부서 현황 탭 */
   #panel-team > .col { max-width: 1440px; margin: 0 auto; }
   .ochip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
@@ -189,6 +199,7 @@
   <div class="tabs" role="tablist" id="appTabs" hidden>
     <button class="tab" role="tab" id="tab-dash" aria-selected="true" aria-controls="panel-dash">📊 대시보드</button>
     <button class="tab" role="tab" id="tab-data" aria-selected="false" aria-controls="panel-data">🗂 보유 데이터 관리</button>
+    <button class="tab" role="tab" id="tab-desk" aria-selected="false" aria-controls="panel-desk">🧭 운용 점검</button>
     <button class="tab" role="tab" id="tab-team" aria-selected="false" aria-controls="panel-team">👥 부서 현황</button>
   </div>
 </header>
@@ -338,6 +349,36 @@
 
 <footer>투자 권유가 아닌 정보 정리예요. 매매 판단은 캡틴이 해요. · 이 페이지 코드에는 보유 데이터가 없어요. 데이터는 로그인한 뒤 GitHub 비공개 저장소에서만 읽고 써요.</footer>
 
+<!-- ───────── 탭: 운용 점검 (운용팀) ───────── -->
+<main id="panel-desk" role="tabpanel" aria-labelledby="tab-desk" hidden>
+ <div class="col" style="max-width:1440px;margin:0 auto">
+  <section style="padding:16px 18px">
+    <h2>운용팀 메모 (분석 직원)</h2>
+    <p class="desc">사실과 점검 신호만 정리해요. 사라·팔아라 같은 권유는 하지 않고, 판단은 캡틴이 해요.</p>
+    <div id="deskMemo"></div>
+  </section>
+  <div class="tiles small" id="deskTiles"></div>
+  <section style="padding:16px 18px">
+    <h2>종목 비중</h2>
+    <p class="desc">진한 막대는 비중 5% 이상인 종목이에요. 점선은 쏠림 기준(25%)이에요.</p>
+    <div id="deskWeight"></div>
+  </section>
+  <section style="padding:16px 18px">
+    <h2>보유 종목 점검표</h2>
+    <p class="desc" id="deskNote"></p>
+    <div style="overflow-x:auto"><table class="desk">
+      <thead><tr><th class="l">티커</th><th>비중</th><th>내 수익률</th><th>1개월</th><th>1년</th><th>고점 대비</th><th>200일 평균</th><th>연 변동성</th><th>최대 낙폭(1년)</th><th>다음 배당락</th><th class="l">점검 신호 · 메모</th></tr></thead>
+      <tbody id="deskRows"></tbody></table></div>
+  </section>
+  <section style="padding:16px 18px">
+    <h2>관심 종목 점검</h2>
+    <div style="overflow-x:auto"><table class="desk">
+      <thead><tr><th class="l">티커</th><th>현재가</th><th>1개월</th><th>1년</th><th>고점 대비</th><th>연 변동성</th><th>다음 배당락</th><th class="l">메모</th></tr></thead>
+      <tbody id="deskWatch"></tbody></table></div>
+  </section>
+ </div>
+</main>
+
 <!-- ───────── 탭 3: 부서 현황 ───────── -->
 <main id="panel-team" role="tabpanel" aria-labelledby="tab-team" hidden>
  <div class="col">
@@ -445,18 +486,19 @@ async function flush() {
 addEventListener("beforeunload", e => { if (dirty || saving) { e.preventDefault(); e.returnValue = ""; } });
 function markEdited() { state.source = "웹페이지에서 수정"; }
 async function loadAll() {
-  const [h, m, b, hi, tm, rp] = await Promise.all([ghGetJson("data/holdings.json"), ghGetJson("data/market_data.json"), ghGetJson("data/briefing.json"), ghGetJson("data/history.json"), ghGetJson("data/team.json"), ghGetJson("data/reports.json")]);
+  const [h, m, b, hi, tm, rp, ck] = await Promise.all([ghGetJson("data/holdings.json"), ghGetJson("data/market_data.json"), ghGetJson("data/briefing.json"), ghGetJson("data/history.json"), ghGetJson("data/team.json"), ghGetJson("data/reports.json"), ghGetJson("data/checkup.json")]);
   window.HISTORY = hi && Array.isArray(hi.data.rows) ? hi.data.rows : [];
   state = h ? { ...EMPTY(), ...h.data } : EMPTY(); holdSha = h ? h.sha : null;
   window.MARKET = m ? m.data : null;
   window.BRIEFING = b ? b.data : null;
   window.TEAM = tm ? tm.data : null;
   window.REPORTS = rp ? rp.data : null;
+  window.CHECKUP = ck ? ck.data : null;
   if (!h) state.source = "보유 데이터 없음 — 관리 탭에서 추가하거나 CSV를 가져오세요";
   if (h && fillFromMarket()) { markEdited(); save(); }
 }
 function showLogin(msg) {
-  $("login").hidden = false; $("appSub").hidden = true; $("appTabs").hidden = true; $("panel-dash").hidden = true; $("panel-data").hidden = true; $("panel-team").hidden = true;
+  $("login").hidden = false; $("appSub").hidden = true; $("appTabs").hidden = true; $("panel-dash").hidden = true; $("panel-data").hidden = true; $("panel-team").hidden = true; $("panel-desk").hidden = true;
   const c = gh || DEFAULT_REPO; $("ghOwner").value = c.owner; $("ghRepo").value = c.repo; $("ghToken").value = "";
   $("loginMsg").hidden = !msg; $("loginMsg").textContent = msg || "";
 }
@@ -475,7 +517,7 @@ $("ghToken").addEventListener("keydown", e => { if (e.key === "Enter") $("ghLogi
 $("logout").addEventListener("click", () => {
   if ((dirty || saving) && !confirm("아직 저장 안 된 수정이 있어요. 그래도 로그아웃할까요?")) return;
   try { sessionStorage.removeItem(CFG_KEY); localStorage.removeItem(CFG_KEY); } catch (e) {}
-  gh = null; state = EMPTY(); window.MARKET = null; window.BRIEFING = null; window.HISTORY = []; window.TEAM = null; window.REPORTS = null; showLogin("로그아웃했어요. 이 기기에 저장된 키를 지웠어요.");
+  gh = null; state = EMPTY(); window.MARKET = null; window.BRIEFING = null; window.HISTORY = []; window.TEAM = null; window.REPORTS = null; window.CHECKUP = null; showLogin("로그아웃했어요. 이 기기에 저장된 키를 지웠어요.");
 });
 
 // ───────── 자동 값 (market_data.js) ─────────
@@ -1097,6 +1139,77 @@ function renderReports() {
     ${r.file && base ? `<div class="muted">자세히: <a href="${base}${r.file.split("/").map(encodeURIComponent).join("/")}" target="_blank" rel="noopener">${esc(r.ticker)} 리포트 (비공개 저장소, 로그인 필요)</a> · 전망은 출처 내용을 정리한 것이며 AI의 예측이 아니에요.</div>` : ""}</div>`).join("");
 }
 
+// ───────── 운용 점검 탭 (운용팀: 조사·분석 직원) ─────────
+// 점검 신호는 투자 권유가 아니라 '사실 기준에 걸렸다'는 표시다. 기준은 분석직원 지시서와 같다.
+const SIG = [
+  { k: "conc", label: "비중 쏠림", tip: "한 종목 비중 25% 이상", test: g => g.weight >= 25 },
+  { k: "loss", label: "큰 손실", tip: "내 수익률 −30% 이하", test: g => g.ret <= -30 },
+  { k: "dd", label: "큰 낙폭", tip: "1년 고점 대비 −40% 이하", test: g => g.st && g.st.fromHigh <= -40 },
+  { k: "move", label: "급변", tip: "최근 1개월 ±20% 이상", test: g => g.st && g.st.r1m !== null && Math.abs(g.st.r1m) >= 20 },
+  { k: "vol", label: "변동 큼", tip: "연 변동성 60% 이상", test: g => g.st && g.st.vol >= 60 },
+  { k: "exdiv", label: "배당락 임박", tip: "예상 다음 배당락 14일 이내", test: g => g.nextEx && g.nextEx.days <= 14 },
+];
+const sp = v => v === null || v === undefined ? "−" : pct(v);
+function nextExDiv(q) {
+  // 최근 1년 배당락일을 1년 뒤로 옮겨, 오늘 이후 가장 가까운 날을 '예상'으로 쓴다(회사 발표 아님).
+  const today = new Date(); today.setUTCHours(0, 0, 0, 0);
+  const cand = (q && q.divs || []).map(x => { const d = new Date(x.date + "T00:00:00Z"); d.setUTCFullYear(d.getUTCFullYear() + 1); return d; })
+    .filter(d => d >= today).sort((a, b) => a - b);
+  if (!cand.length) return null;
+  return { date: cand[0].toISOString().slice(0, 10), days: Math.round((cand[0] - today) / 86400000) };
+}
+function deskRows() {
+  const m = M(), a = aggregate(state.rows);
+  const rows = a.list.map(g => { const q = m && m.quotes[g.ticker]; return { ...g, st: q && q.stats, nextEx: nextExDiv(q), below200: q && q.stats && q.stats.ma200 ? g.price < q.stats.ma200 : null }; });
+  rows.forEach(g => g.sigs = SIG.filter(s => s.test(g)));
+  const watch = [...new Set(state.rows.filter(r => r.ticker && rowStatus(r) === "watch").map(r => r.ticker.toUpperCase()))]
+    .map(t => { const q = m && m.quotes[t]; return { ticker: t, price: q && q.price, st: q && q.stats, nextEx: nextExDiv(q) }; });
+  return { a, rows, watch };
+}
+function renderDesk() {
+  const C = window.CHECKUP, { a, rows, watch } = deskRows();
+  // 분석 직원 메모
+  $("deskMemo").innerHTML = C ? `<div class="muted" style="margin-bottom:6px">${esc(C.date)} · ${esc(C.author || "분석 직원")} · ${esc(C.basis || "")}</div>
+      <h3 style="margin:6px 0 4px;font-size:14px">한눈에</h3><ul>${(C.summary || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+      ${C.questions && C.questions.length ? `<h3 style="margin:10px 0 4px;font-size:14px">캡틴이 판단할 질문</h3><ul>${C.questions.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+      ${C.next && C.next.length ? `<h3 style="margin:10px 0 4px;font-size:14px">다음 운용 회의 때 볼 것</h3><ul>${C.next.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}`
+    : `<p class="muted">아직 분석 직원 메모가 없어요. “비서, 운용 회의 해 줘”라고 하시면 작성해요.</p>`;
+  // 신호 요약 타일
+  const cnt = k => rows.filter(g => g.sigs.some(s => s.k === k)).length;
+  $("deskTiles").innerHTML = SIG.map(s => `<div class="tile"><div class="label" title="${esc(s.tip)}">${esc(s.label)}</div><div class="value">${cnt(s.k)}<span style="font-size:13px;font-weight:400;color:var(--text-secondary)"> / ${rows.length}종목</span></div><div class="note">${esc(s.tip)}</div></div>`).join("");
+  // 비중 막대(100%)
+  const el = $("deskWeight"), w = Math.max(320, el.clientWidth || 600), H = 34;
+  let x = 0, svg = `<svg width="${w}" height="${H + 22}" role="img" aria-label="종목 비중">`;
+  rows.forEach(g => {
+    const bw = w * g.weight / 100; if (bw <= 0) return;
+    const isBig = g.weight >= 5;
+    svg += `<g class="seg" data-t="${esc(g.ticker)}"><rect x="${x}" y="0" width="${Math.max(0, bw - 2)}" height="${H}" rx="4" fill="var(--bar)" opacity="${isBig ? 1 : 0.45}"/>`
+      + (bw > 60 ? `<text x="${x + 8}" y="${H / 2 + 4}" class="seglab">${esc(g.ticker)} ${g.weight.toFixed(0)}%</text>` : "") + `</g>`;
+    x += bw;
+  });
+  svg += `<line x1="${w * 0.25}" x2="${w * 0.25}" y1="0" y2="${H + 4}" stroke="var(--text-secondary)" stroke-dasharray="3 3"/><text x="${w * 0.25 + 4}" y="${H + 16}" class="axl2">쏠림 기준 25%</text></svg>`;
+  el.innerHTML = svg;
+  el.querySelectorAll(".seg").forEach(s => { const g = rows.find(r => r.ticker === s.dataset.t);
+    s.addEventListener("mousemove", e => showTip(e, `<b>${esc(g.ticker)}</b> 비중 ${g.weight.toFixed(1)}%<br>평가 ${usd(g.value)}`)); s.addEventListener("mouseleave", hideTip); });
+  // 점검표
+  const chip = s => `<span class="sig sig-${s.k}" title="${esc(s.tip)}">${esc(s.label)}</span>`;
+  const c = v => v === null || v === undefined ? "" : v > 0 ? "pos" : v < 0 ? "neg" : "";
+  $("deskRows").innerHTML = rows.map(g => `<tr>
+    <td class="l"><b>${esc(g.ticker)}</b></td><td>${g.weight.toFixed(1)}%</td><td class="${c(g.ret)}">${pct(g.ret)}</td>
+    <td class="${c(g.st && g.st.r1m)}">${sp(g.st && g.st.r1m)}</td><td class="${c(g.st && g.st.r1y)}">${sp(g.st && g.st.r1y)}</td>
+    <td>${sp(g.st && g.st.fromHigh)}</td><td>${g.below200 === null ? "−" : g.below200 ? "아래" : "위"}</td>
+    <td>${g.st ? g.st.vol.toFixed(0) + "%" : "−"}</td><td>${sp(g.st && g.st.mdd)}</td>
+    <td>${g.nextEx ? `${esc(g.nextEx.date)}<small>${g.nextEx.days}일 뒤 · 예상</small>` : "−"}</td>
+    <td class="l">${g.sigs.length ? g.sigs.map(chip).join(" ") : '<span class="muted">없음</span>'}${C && C.notes && C.notes[g.ticker] ? `<small style="text-align:left">${esc(C.notes[g.ticker])}</small>` : ""}</td></tr>`).join("")
+    || `<tr><td class="l" colspan="11">보유 종목이 없어요.</td></tr>`;
+  $("deskWatch").innerHTML = watch.map(g => `<tr><td class="l"><b>${esc(g.ticker)}</b></td><td>${g.price ? usd(g.price) : "−"}</td>
+    <td class="${c(g.st && g.st.r1m)}">${sp(g.st && g.st.r1m)}</td><td class="${c(g.st && g.st.r1y)}">${sp(g.st && g.st.r1y)}</td><td>${sp(g.st && g.st.fromHigh)}</td>
+    <td>${g.st ? g.st.vol.toFixed(0) + "%" : "−"}</td><td>${g.nextEx ? `${esc(g.nextEx.date)}<small>예상</small>` : "−"}</td>
+    <td class="l">${C && C.notes && C.notes[g.ticker] ? esc(C.notes[g.ticker]) : ""}</td></tr>`).join("") || `<tr><td class="l" colspan="8">관심 종목이 없어요.</td></tr>`;
+  const st = M() && M().asOf ? M().asOf : "?";
+  $("deskNote").textContent = `지표는 시세 자동 갱신(Yahoo 일봉 1년, 배당 제외 가격 기준)으로 매일 바뀌어요. 시세 기준 ${st}. 다음 배당락은 작년 같은 때를 기준으로 한 예상이에요(회사 발표 아님).`;
+}
+
 // ───────── 부서 현황 탭 ─────────
 // 데이터: 비공개 저장소 data/team.json (원본 stock-analysis/01_직원/부서표.json + git 기록에서 센 업무 건수)
 const OWNER_CLS = { ai: "o-ai", auto: "o-auto", captain: "o-cap", none: "o-none" };
@@ -1188,14 +1301,14 @@ function renderTeam() {
 
 // ───────── 탭 전환 ─────────
 function showTab(which) {
-  for (const t of ["dash", "data", "team"]) { $("tab-" + t).setAttribute("aria-selected", t === which); $("panel-" + t).hidden = t !== which; }
-  if (which === "dash") { renderDash(); renderReports(); } else if (which === "data") renderEdit(); else renderTeam();
+  for (const t of ["dash", "data", "desk", "team"]) { $("tab-" + t).setAttribute("aria-selected", t === which); $("panel-" + t).hidden = t !== which; }
+  if (which === "dash") { renderDash(); renderReports(); } else if (which === "data") renderEdit(); else if (which === "desk") renderDesk(); else renderTeam();
 }
-for (const t of ["dash", "data", "team"]) $("tab-" + t).addEventListener("click", () => showTab(t));
-addEventListener("resize", () => { if (!$("panel-dash").hidden) renderDash(); if (!$("panel-team").hidden) renderTeam(); });
+for (const t of ["dash", "data", "desk", "team"]) $("tab-" + t).addEventListener("click", () => showTab(t));
+addEventListener("resize", () => { if (!$("panel-dash").hidden) renderDash(); if (!$("panel-team").hidden) renderTeam(); if (!$("panel-desk").hidden) renderDesk(); });
 
 // 시험용으로 노출
-window.__dash = { aggregate, dividends, importSheetCSV, parseNum, rowStatus, get state() { return state; }, set state(v) { state = v; }, showTab, renderDash, renderEdit, renderTeam, fillFromMarket, get lookupWant() { return lookupWant; } };
+window.__dash = { aggregate, dividends, importSheetCSV, parseNum, rowStatus, get state() { return state; }, set state(v) { state = v; }, showTab, renderDash, renderEdit, renderTeam, renderDesk, nextExDiv, fillFromMarket, get lookupWant() { return lookupWant; } };
 gh = loadCfg();
 start();
 </script>
