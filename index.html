@@ -108,6 +108,13 @@
   .divbar span { display: block; height: 8px; border-radius: 2px; }
   #login label { display: flex; flex-direction: column; gap: 4px; }
   #login input[type=text], #login input[type=password] { width: 100%; }
+  .sortbtn { appearance: none; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; padding: 0; text-align: inherit; }
+  .sortbtn:hover { color: var(--text-primary); text-decoration: underline; }
+  th[aria-sort="ascending"] .sortbtn::after { content: " ▲"; font-size: 10px; }
+  th[aria-sort="descending"] .sortbtn::after { content: " ▼"; font-size: 10px; }
+  th[aria-sort] { color: var(--text-primary); }
+  .search { font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-1); color: var(--text-primary); }
+  .settings input.autofx { background: var(--grid); color: var(--text-secondary); border-style: dashed; cursor: not-allowed; }
   .linkbtn { appearance: none; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; padding: 0; text-decoration: underline; }
   footer { color: var(--text-secondary); font-size: 12px; padding: 0 24px 24px; }
 </style>
@@ -144,6 +151,13 @@
   <div class="col">
     <div class="tiles" id="tiles"></div>
 
+    <section>
+      <h2>내 자산 추이</h2>
+      <p class="desc">GitHub Actions가 평일마다 기록하는 총 평가금액과 매수금액이에요(미국 거래일 기준). 그래프에 마우스를 올리면 그날 값이 보여요.</p>
+      <div class="legend"><span><i class="line" style="background:var(--bar)"></i>평가금액</span><span><i class="line" style="background:var(--cost)"></i>매수금액 (점선)</span></div>
+      <div id="chartHistory"></div>
+    </section>
+
     <section id="briefing">
       <h2>시장 브리핑 <span class="muted" id="brDate"></span></h2>
       <p class="muted" id="brEmpty" hidden>아직 브리핑이 없어요. “비서, 오늘 시장 브리핑해 줘”라고 말하면 만들어 드려요.</p>
@@ -174,7 +188,7 @@
         <summary>표로 보기</summary>
         <div style="overflow-x:auto">
         <table>
-          <thead><tr><th class="l">티커</th><th>수량</th><th>평단</th><th>현재가</th><th>매수금액</th><th>평가금액</th><th>손익</th><th>수익률</th><th>비중</th></tr></thead>
+          <thead id="sumHead"><tr><th class="l"><button class="sortbtn" data-sort="ticker">티커</button></th><th><button class="sortbtn" data-sort="qty">수량</button></th><th><button class="sortbtn" data-sort="avg">평단</button></th><th><button class="sortbtn" data-sort="price">현재가</button></th><th><button class="sortbtn" data-sort="cost">매수금액</button></th><th><button class="sortbtn" data-sort="value">평가금액</button></th><th><button class="sortbtn" data-sort="pl">손익</button></th><th><button class="sortbtn" data-sort="ret">수익률</button></th><th><button class="sortbtn" data-sort="day">오늘</button></th><th><button class="sortbtn" data-sort="weight">비중</button></th></tr></thead>
           <tbody id="sumRows"></tbody>
           <tfoot id="sumTotal"></tfoot>
         </table>
@@ -236,16 +250,22 @@
       <label>환율 기준 <input type="text" id="fxNoteInput" style="width:200px"></label>
       <label>배당 세율 % <input type="text" inputmode="decimal" id="taxInput" style="width:60px;text-align:right"></label>
     </div>
+    <div class="toolbar" style="margin-bottom:8px">
+      <input type="search" id="editQ" class="search" placeholder="🔍 티커·기업명 검색" aria-label="티커·기업명 검색">
+      <select id="editF" class="search" aria-label="상태 필터"><option value="">전체</option><option value="hold">보유만</option><option value="watch">관심만</option><option value="amb">애매함만</option></select>
+      <span class="muted" id="editCount"></span>
+      <span class="muted">· 제목을 누르면 정렬돼요 (오름 → 내림 → 원래 순서)</span>
+    </div>
     <div id="importReport" hidden></div>
     <div style="overflow-x:auto">
       <table class="edit">
-        <thead>
+        <thead id="editHead">
           <tr><th class="grp l" colspan="4">종목</th><th class="grp" colspan="3">보유</th><th class="grp" colspan="2">배당 정보</th><th class="grp mockcol" colspan="2">모의 배당</th><th colspan="2"></th></tr>
-          <tr><th class="l" style="width:7%">티커</th><th class="l" style="width:6%">거래소</th><th class="l" style="width:17%">기업명</th><th class="l" style="width:7%">증권사</th>
-              <th style="width:7%">수량</th><th style="width:8%">평단(USD)</th><th style="width:8%">현재가(USD)</th>
-              <th style="width:8%">주당 연배당(USD)</th><th class="l" style="width:9%">배당주기</th>
-              <th class="mockcol" style="width:8%">모의 수량</th><th class="mockcol" style="width:9%">모의 연배당(세후)</th>
-              <th class="l" style="width:5%">상태</th><th style="width:3%"></th></tr>
+          <tr><th class="l" style="width:7%"><button class="sortbtn" data-sort="ticker">티커</button></th><th class="l" style="width:6%"><button class="sortbtn" data-sort="exchange">거래소</button></th><th class="l" style="width:17%"><button class="sortbtn" data-sort="name">기업명</button></th><th class="l" style="width:7%"><button class="sortbtn" data-sort="broker">증권사</button></th>
+              <th style="width:7%"><button class="sortbtn" data-sort="qty">수량</button></th><th style="width:8%"><button class="sortbtn" data-sort="avg">평단(USD)</button></th><th style="width:8%"><button class="sortbtn" data-sort="price">현재가(USD)</button></th>
+              <th style="width:8%"><button class="sortbtn" data-sort="div">주당 연배당(USD)</button></th><th class="l" style="width:9%"><button class="sortbtn" data-sort="freq">배당주기</button></th>
+              <th class="mockcol" style="width:8%"><button class="sortbtn" data-sort="mockQty">모의 수량</button></th><th class="mockcol" style="width:9%"><button class="sortbtn" data-sort="mockDiv">모의 연배당(세후)</button></th>
+              <th class="l" style="width:5%"><button class="sortbtn" data-sort="status">상태</button></th><th style="width:3%"></th></tr>
         </thead>
         <tbody id="editRows"></tbody>
       </table>
@@ -268,7 +288,8 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 const has = v => v !== null && v !== undefined && v !== "" && !Number.isNaN(v);
 const usd = n => (n < 0 ? "−$" : "$") + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const usd0 = n => (n < 0 ? "−$" : "$") + Math.abs(n).toLocaleString("en-US", { maximumFractionDigits: 0 });
-const fx = () => has(state.fx) && state.fx > 0 ? state.fx : null;
+const autoFx = () => { const m = window.MARKET; return m && m.fx && has(m.fx.rate) && m.fx.rate > 0 ? m.fx : null; };
+const fx = () => autoFx() ? autoFx().rate : (has(state.fx) && state.fx > 0 ? state.fx : null);
 const krw = n => fx() === null ? "₩?" : (n < 0 ? "−₩" : "₩") + Math.round(Math.abs(n * fx())).toLocaleString("ko-KR");
 const both = n => `${usd(n)} (${krw(n)})`;
 const pct = n => (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toFixed(2) + "%";
@@ -331,7 +352,8 @@ async function flush() {
 addEventListener("beforeunload", e => { if (dirty || saving) { e.preventDefault(); e.returnValue = ""; } });
 function markEdited() { state.source = "웹페이지에서 수정"; }
 async function loadAll() {
-  const [h, m, b] = await Promise.all([ghGetJson("data/holdings.json"), ghGetJson("data/market_data.json"), ghGetJson("data/briefing.json")]);
+  const [h, m, b, hi] = await Promise.all([ghGetJson("data/holdings.json"), ghGetJson("data/market_data.json"), ghGetJson("data/briefing.json"), ghGetJson("data/history.json")]);
+  window.HISTORY = hi && Array.isArray(hi.data.rows) ? hi.data.rows : [];
   state = h ? { ...EMPTY(), ...h.data } : EMPTY(); holdSha = h ? h.sha : null;
   window.MARKET = m ? m.data : null;
   window.BRIEFING = b ? b.data : null;
@@ -357,7 +379,7 @@ $("ghToken").addEventListener("keydown", e => { if (e.key === "Enter") $("ghLogi
 $("logout").addEventListener("click", () => {
   if ((dirty || saving) && !confirm("아직 저장 안 된 수정이 있어요. 그래도 로그아웃할까요?")) return;
   try { sessionStorage.removeItem(CFG_KEY); localStorage.removeItem(CFG_KEY); } catch (e) {}
-  gh = null; state = EMPTY(); window.MARKET = null; window.BRIEFING = null; showLogin("로그아웃했어요. 이 기기에 저장된 키를 지웠어요.");
+  gh = null; state = EMPTY(); window.MARKET = null; window.BRIEFING = null; window.HISTORY = []; showLogin("로그아웃했어요. 이 기기에 저장된 키를 지웠어요.");
 });
 
 // ───────── 자동 값 (market_data.js) ─────────
@@ -387,19 +409,25 @@ function aggregate(rows) {
   for (const r of rows) {
     if (rowStatus(r) !== "hold") continue;
     const t = r.ticker.toUpperCase();
-    const g = map.get(t) || { ticker: t, qty: 0, cost: 0, value: 0, priceMissing: false, price: null };
+    const g = map.get(t) || { ticker: t, qty: 0, cost: 0, value: 0, priceMissing: false, price: null, prevValue: 0, prevMissing: false };
     g.qty += r.qty; g.cost += r.qty * r.avg;
-    const p = eff(r, "price");
+    const p = eff(r, "price"), pv = autoVal(r, "prev");
     if (has(p) && p > 0) { g.value += r.qty * p; g.price = p; } else { g.priceMissing = true; }
+    if (isAuto(r, "price") && has(pv) && pv > 0) g.prevValue += r.qty * pv; else g.prevMissing = true;
     map.set(t, g);
   }
   const list = [...map.values()].filter(g => !g.priceMissing);
   const missing = [...map.values()].filter(g => g.priceMissing).map(g => g.ticker);
   const totValue = list.reduce((s, g) => s + g.value, 0);
-  list.forEach(g => { g.avg = g.cost / g.qty; g.pl = g.value - g.cost; g.ret = g.pl / g.cost * 100; g.weight = totValue ? g.value / totValue * 100 : 0; });
+  list.forEach(g => {
+    g.avg = g.cost / g.qty; g.pl = g.value - g.cost; g.ret = g.pl / g.cost * 100; g.weight = totValue ? g.value / totValue * 100 : 0;
+    g.day = g.prevMissing ? null : g.value - g.prevValue; g.dayPct = g.day === null ? null : g.day / g.prevValue * 100;
+  });
   list.sort((a, b) => b.value - a.value);
   const totCost = list.reduce((s, g) => s + g.cost, 0);
-  return { list, missing, totCost, totValue, totPl: totValue - totCost, totRet: totCost ? (totValue - totCost) / totCost * 100 : 0 };
+  const dl = list.filter(g => g.day !== null), totDay = dl.reduce((s, g) => s + g.day, 0), totPrev = dl.reduce((s, g) => s + g.prevValue, 0);
+  return { list, missing, totCost, totValue, totPl: totValue - totCost, totRet: totCost ? (totValue - totCost) / totCost * 100 : 0,
+    totDay: dl.length ? totDay : null, totDayPct: totPrev ? totDay / totPrev * 100 : null, dayMissing: list.filter(g => g.day === null).map(g => g.ticker) };
 }
 
 // 배당: 세후 연배당 = 수량 × 주당 연배당 × (1 − 세율)
@@ -432,7 +460,7 @@ function moveTip(e) {
 }
 function hideTip() { tip.hidden = true; }
 function tipHtml(g) {
-  return `<strong>${esc(g.ticker)}</strong><br>평가금액 ${both(g.value)} · 비중 ${g.weight.toFixed(2)}%<br>매수금액 ${both(g.cost)}<br>손익 ${both(g.pl)} · 수익률 ${pct(g.ret)}<br>수량 ${g.qty} · 평단 ${usd(g.avg)} · 현재가 ${usd(g.price)}`;
+  return `<strong>${esc(g.ticker)}</strong><br>평가금액 ${both(g.value)} · 비중 ${g.weight.toFixed(2)}%<br>매수금액 ${both(g.cost)}<br>손익 ${both(g.pl)} · 수익률 ${pct(g.ret)}<br>${g.day !== null ? `오늘 ${both(g.day)} (${pct(g.dayPct)})<br>` : ""}수량 ${g.qty} · 평단 ${usd(g.avg)} · 현재가 ${usd(g.price)}`;
 }
 function bindTips(container, list) {
   container.querySelectorAll("[data-i]").forEach(el => {
@@ -518,17 +546,23 @@ const cell2 = n => `${usd(n)}<small>${krw(n)}</small>`;
 function renderDash() {
   const agg = aggregate(state.rows), dv = dividends(state.rows);
   $("asOfLabel").textContent = state.asOf || "미입력";
-  $("fxLabel").textContent = fx() ? `₩${fx().toLocaleString("ko-KR", { maximumFractionDigits: 2 })}/$` : "미입력";
+  $("fxLabel").textContent = fx() ? `₩${fx().toLocaleString("ko-KR", { maximumFractionDigits: 2 })}/$${autoFx() ? " (자동)" : ""}` : "미입력";
   $("sourceLabel").textContent = state.source || "";
   $("tiles").innerHTML =
     tile("총 평가금액", agg.totValue, "", `${agg.list.length}종목`) +
     tile("총 매수금액", agg.totCost, "", "평단 × 수량") +
     tile("총 손익", agg.totPl, sign(agg.totPl), agg.totPl >= 0 ? "▲ 이익" : "▼ 손실") +
-    `<div class="tile"><div class="label">총 수익률</div><div class="value ${sign(agg.totRet)}">${pct(agg.totRet)}</div><div class="note">손익 ÷ 매수금액</div></div>`;
+    `<div class="tile"><div class="label">총 수익률</div><div class="value ${sign(agg.totRet)}">${pct(agg.totRet)}</div><div class="note">손익 ÷ 매수금액</div></div>` +
+    (agg.totDay !== null
+      ? tile("오늘 손익", agg.totDay, sign(agg.totDay), `${pct(agg.totDayPct)} · 전일 종가 대비 (가격 ${esc(priceDate() || "?")})${agg.dayMissing.length ? ` · 제외 ${agg.dayMissing.map(esc).join(", ")}` : ""}`)
+      : `<div class="tile"><div class="label">오늘 손익</div><div class="value">−</div><div class="note">전일 종가가 아직 없어요. 다음 시세 갱신 뒤 보여요.</div></div>`);
+  chartHistory($("chartHistory"));
   chartValue($("chartValue"), agg);
   chartReturn($("chartReturn"), agg);
-  $("sumRows").innerHTML = agg.list.map(g => `<tr><td class="l">${esc(g.ticker)}</td><td>${g.qty}</td><td>${usd(g.avg)}</td><td>${usd(g.price)}</td><td>${cell2(g.cost)}</td><td>${cell2(g.value)}</td><td class="${sign(g.pl)}">${cell2(g.pl)}</td><td class="${sign(g.ret)}">${pct(g.ret)}</td><td>${g.weight.toFixed(2)}%</td></tr>`).join("");
-  $("sumTotal").innerHTML = `<tr><td class="l">합계</td><td></td><td></td><td></td><td>${cell2(agg.totCost)}</td><td>${cell2(agg.totValue)}</td><td class="${sign(agg.totPl)}">${cell2(agg.totPl)}</td><td class="${sign(agg.totRet)}">${pct(agg.totRet)}</td><td>100%</td></tr>`;
+  const ss = sortState.sum, sumList = agg.list.slice().sort((a, b) => cmpVal(a[ss.key], b[ss.key], ss.dir));
+  markSort($("sumHead"), ss);
+  $("sumRows").innerHTML = sumList.map(g => `<tr><td class="l">${esc(g.ticker)}</td><td>${g.qty}</td><td>${usd(g.avg)}</td><td>${usd(g.price)}</td><td>${cell2(g.cost)}</td><td>${cell2(g.value)}</td><td class="${sign(g.pl)}">${cell2(g.pl)}</td><td class="${sign(g.ret)}">${pct(g.ret)}</td><td class="${g.day === null ? "" : sign(g.day)}">${g.day === null ? "−" : cell2(g.day) + `<small>${pct(g.dayPct)}</small>`}</td><td>${g.weight.toFixed(2)}%</td></tr>`).join("");
+  $("sumTotal").innerHTML = `<tr><td class="l">합계</td><td></td><td></td><td></td><td>${cell2(agg.totCost)}</td><td>${cell2(agg.totValue)}</td><td class="${sign(agg.totPl)}">${cell2(agg.totPl)}</td><td class="${sign(agg.totRet)}">${pct(agg.totRet)}</td><td class="${agg.totDay === null ? "" : sign(agg.totDay)}">${agg.totDay === null ? "−" : cell2(agg.totDay)}</td><td>100%</td></tr>`;
 
   // 배당 패널
   const yieldNow = agg.totValue ? dv.now / agg.totValue * 100 : 0;
@@ -561,10 +595,111 @@ function renderDash() {
     M() ? `현재가·배당: 자동 값 우선 (${esc(M().source)} · 기준 ${esc(M().asOf)}). 자동 값이 없는 티커는 직접 입력한 값.` +
           ((M().failed || []).length ? ` ⚠ 못 받아 온 티커: ${M().failed.map(esc).join(", ")}` : "")
         : `현재가·배당: 직접 입력한 값(구글 시트 값 옮김). 기준일 ${esc(state.asOf || "미입력")}. 자동 값 연결 전이며 실시간 시세 아님.`,
-    `환율: ${fx() ? "₩" + fx().toLocaleString("ko-KR", { maximumFractionDigits: 2 }) + "/$" : "미입력"} (${esc(state.fxNote || "기준 미입력")}). 실시간 환율 아님 — 관리 탭에서 바꿀 수 있어요.`,
+    autoFx() ? `환율: ₩${fx().toLocaleString("ko-KR", { maximumFractionDigits: 2 })}/$ — 자동 (${esc(autoFx().source || "Yahoo")} · ${esc(autoFx().date || "")}${autoFx().stale ? " · 이전 값" : ""}). 실시간은 아니고 시세 갱신 때 함께 받아요.`
+             : `환율: ${fx() ? "₩" + fx().toLocaleString("ko-KR", { maximumFractionDigits: 2 }) + "/$" : "미입력"} (${esc(state.fxNote || "기준 미입력")}). 직접 입력한 값 — 자동 환율이 아직 없어요.`,
     agg.missing.length ? `현재가가 비어서 차트에서 빠진 티커: ${agg.missing.map(esc).join(", ")}` : `현재가 누락: 없음`,
     amb ? `애매한 줄 ${amb}개가 차트에서 빠졌어요. ‘보유 데이터 관리’ 탭에서 고치거나 삭제하세요.` : `애매한 줄: 없음`
   ].map(t => `<li>${t}</li>`).join("");
+}
+
+// ───────── 정렬·검색·필터 ─────────
+// 빈 값은 항상 맨 아래. 글자는 가나다/ABC, 숫자는 크기순.
+const sortState = { edit: { key: null, dir: 1 }, sum: { key: "value", dir: -1 } };
+const TEXT_KEYS = ["ticker", "exchange", "name", "broker", "freq"];
+function cmpVal(a, b, dir) {
+  const na = a === null || a === undefined || a === "" || Number.isNaN(a), nb = b === null || b === undefined || b === "" || Number.isNaN(b);
+  if (na || nb) return na === nb ? 0 : na ? 1 : -1;
+  return (typeof a === "string" ? a.localeCompare(b, "ko", { numeric: true }) : a - b) * dir;
+}
+function markSort(head, st) {
+  head.querySelectorAll("[data-sort]").forEach(b => {
+    const th = b.closest("th");
+    if (b.dataset.sort === st.key) th.setAttribute("aria-sort", st.dir > 0 ? "ascending" : "descending"); else th.removeAttribute("aria-sort");
+  });
+}
+const EDIT_VAL = {
+  ticker: r => r.ticker, exchange: r => r.exchange, name: r => r.name, broker: r => r.broker, qty: r => r.qty, avg: r => r.avg,
+  price: r => eff(r, "price"), div: r => eff(r, "div"), freq: r => eff(r, "freq"), mockQty: r => r.mockQty,
+  mockDiv: r => { const d = eff(r, "div"); return has(r.mockQty) && r.mockQty > 0 && has(d) ? r.mockQty * d * keep() : null; },
+  status: r => ({ hold: 0, watch: 1, amb: 2 })[rowStatus(r)]
+};
+function editOrder() {
+  const q = ($("editQ").value || "").trim().toLowerCase(), f = $("editF").value, st = sortState.edit;
+  const idx = state.rows.map((r, i) => i).filter(i => {
+    const r = state.rows[i];
+    if (f && rowStatus(r) !== f) return false;
+    return !q || (r.ticker || "").toLowerCase().includes(q) || (r.name || "").toLowerCase().includes(q);
+  });
+  if (st.key) idx.sort((a, b) => cmpVal(EDIT_VAL[st.key](state.rows[a]), EDIT_VAL[st.key](state.rows[b]), st.dir) || a - b);
+  return idx;
+}
+// 관리 표: 오름 → 내림 → 원래 순서 (숫자는 큰 값부터) / 요약 표: 오름 ↔ 내림
+$("editHead").addEventListener("click", e => {
+  const b = e.target.closest("[data-sort]"); if (!b) return;
+  const st = sortState.edit, k = b.dataset.sort, first = TEXT_KEYS.includes(k) ? 1 : -1;
+  if (st.key !== k) { st.key = k; st.dir = first; } else if (st.dir === first) st.dir = -first; else st.key = null;
+  renderEdit();
+});
+$("sumHead").addEventListener("click", e => {
+  const b = e.target.closest("[data-sort]"); if (!b) return;
+  const st = sortState.sum, k = b.dataset.sort;
+  if (st.key !== k) { st.key = k; st.dir = TEXT_KEYS.includes(k) ? 1 : -1; } else st.dir = -st.dir;
+  renderDash();
+});
+$("editQ").addEventListener("input", () => renderEdit());
+$("editF").addEventListener("change", () => renderEdit());
+
+// ───────── 자산 추이 (data/history.json) ─────────
+function priceDate() {
+  const m = M(); if (!m) return null;
+  const ds = Object.values(m.quotes).map(q => q.date).filter(Boolean); if (!ds.length) return null;
+  const c = {}; ds.forEach(d => c[d] = (c[d] || 0) + 1);
+  return Object.keys(c).sort((a, b) => c[b] - c[a])[0];
+}
+const krwAt = (n, rate) => has(rate) && rate > 0 ? (n < 0 ? "−₩" : "₩") + Math.round(Math.abs(n * rate)).toLocaleString("ko-KR") : "₩?";
+function chartHistory(el) {
+  const rows = (window.HISTORY || []).filter(r => has(r.value) && has(r.cost));
+  if (!rows.length) { el.innerHTML = `<p class="muted">아직 기록이 없어요. 다음 시세 갱신부터 하루 한 줄씩 쌓여요.</p>`; return; }
+  const W = Math.max(el.clientWidth, 320), H = 220, L = 64, R = 104, T = 14, B = 26, pw = W - L - R, ph = H - T - B;
+  const vals = rows.flatMap(r => [r.value, r.cost]);
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  const pad = Math.max((hi - lo) * 0.15, hi * 0.02, 1); lo -= pad; hi += pad;
+  const step = niceMax((hi - lo) / 4) / 2;
+  lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+  const t = r => Date.parse(r.date + "T00:00:00Z"), t0 = t(rows[0]), t1 = t(rows[rows.length - 1]);
+  const x = r => rows.length === 1 ? L + pw / 2 : L + (t(r) - t0) / (t1 - t0) * pw, y = v => T + (hi - v) / (hi - lo) * ph;
+  const md = d => d.slice(5).replace("-", "/");
+  let s = `<svg width="${W}" height="${H}" role="img" aria-label="총 평가금액과 매수금액 추이 선 그래프">`;
+  const gstep = (hi - lo) / step > 6 ? step * 2 : step;
+  for (let v = lo; v <= hi + 1e-9; v += gstep) {
+    s += `<line x1="${L}" x2="${L + pw}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${L - 8}" y="${y(v) + 4}" font-size="11" fill="var(--text-secondary)" text-anchor="end">${usd0(v)}</text>`;
+  }
+  const ticks = rows.length <= 2 ? rows : [rows[0], rows[Math.floor(rows.length / 2)], rows[rows.length - 1]];
+  ticks.forEach(r => s += `<text x="${x(r)}" y="${H - 8}" font-size="11" fill="var(--text-secondary)" text-anchor="middle">${md(r.date)}</text>`);
+  const path = k => rows.map((r, i) => `${i ? "L" : "M"}${x(r).toFixed(1)},${y(r[k]).toFixed(1)}`).join("");
+  s += `<path d="${path("cost")}" fill="none" stroke="var(--cost)" stroke-width="2" stroke-dasharray="5 4"/>`;
+  s += `<path d="${path("value")}" fill="none" stroke="var(--bar)" stroke-width="2"/>`;
+  if (rows.length <= 40) rows.forEach(r => {
+    s += `<circle cx="${x(r)}" cy="${y(r.cost)}" r="4" fill="var(--cost)" stroke="var(--surface-1)" stroke-width="2"/>`;
+    s += `<circle cx="${x(r)}" cy="${y(r.value)}" r="4" fill="var(--bar)" stroke="var(--surface-1)" stroke-width="2"/>`;
+  });
+  const last = rows[rows.length - 1]; let yv = y(last.value) + 4, yc = y(last.cost) + 4;
+  if (Math.abs(yv - yc) < 14) { const mid = (yv + yc) / 2; if (last.value >= last.cost) { yv = mid - 7; yc = mid + 7; } else { yc = mid - 7; yv = mid + 7; } }
+  s += `<text x="${x(last) + 10}" y="${yv}" font-size="12" fill="var(--text-primary)">평가 ${usd0(last.value)}</text>`;
+  s += `<text x="${x(last) + 10}" y="${yc}" font-size="12" fill="var(--text-secondary)">매수 ${usd0(last.cost)}</text>`;
+  s += `<line class="hx-line" x1="0" x2="0" y1="${T}" y2="${T + ph}" stroke="var(--axis)" visibility="hidden"/>`;
+  s += `<rect class="hx-hit" x="${L - 10}" y="${T}" width="${pw + 20}" height="${ph}" fill="transparent"/></svg>`;
+  if (rows.length === 1) s += `<p class="muted" style="margin:4px 0 0">기록이 하루치(${esc(rows[0].date)})뿐이에요. 다음 거래일부터 선으로 이어져요.</p>`;
+  el.innerHTML = s;
+  const hit = el.querySelector(".hx-hit"), line = el.querySelector(".hx-line"), svg = el.querySelector("svg");
+  hit.addEventListener("mousemove", e => {
+    const mx = e.clientX - svg.getBoundingClientRect().left;
+    const r = rows.reduce((a, b) => Math.abs(x(b) - mx) < Math.abs(x(a) - mx) ? b : a);
+    line.setAttribute("x1", x(r)); line.setAttribute("x2", x(r)); line.setAttribute("visibility", "visible");
+    const pl = r.value - r.cost;
+    showTip(e, `<strong>${esc(r.date)}</strong><br>평가금액 ${usd(r.value)} (${krwAt(r.value, r.fx)})<br>매수금액 ${usd(r.cost)} (${krwAt(r.cost, r.fx)})<br>손익 <span class="${sign(pl)}">${usd(pl)} (${pct(r.cost ? pl / r.cost * 100 : 0)})</span>${r.fx ? `<br><span class="muted">환율 ₩${r.fx}/$</span>` : ""}${r.missing ? `<br><span class="muted">현재가 없어 빠짐: ${r.missing.map(esc).join(", ")}</span>` : ""}`);
+  });
+  hit.addEventListener("mouseleave", () => { line.setAttribute("visibility", "hidden"); hideTip(); });
 }
 
 // ───────── 데이터 관리 탭 ─────────
@@ -576,12 +711,19 @@ const FIELDS = [
 const PILL = { hold: ["hold", "보유"], watch: ["watch", "관심"], amb: ["amb", "애매함"] };
 function renderEdit() {
   $("asOfInput").value = state.asOf || "";
-  $("fxInput").value = has(state.fx) ? state.fx : "";
-  $("fxNoteInput").value = state.fxNote || "";
+  const af = autoFx();
+  for (const [id, v] of [["fxInput", af ? af.rate : (has(state.fx) ? state.fx : "")], ["fxNoteInput", af ? `자동 · ${af.source || "Yahoo"} · ${af.date || ""}` : (state.fxNote || "")]]) {
+    const el = $(id); el.value = v; el.readOnly = !!af; el.classList.toggle("autofx", !!af);
+    el.title = af ? "자동으로 받아 온 환율이라 수정할 수 없어요" : "";
+  }
   $("taxInput").value = has(state.tax) ? state.tax : "";
   const k = keep(), m = M();
   $("autoInfo").textContent = m ? `자동 값 출처: ${m.source} · 기준 ${m.asOf}` : "지금은 자동 값이 없어서 모든 칸을 직접 입력해요.";
-  $("editRows").innerHTML = state.rows.map((r, i) => {
+  const order = editOrder();
+  markSort($("editHead"), sortState.edit);
+  $("editCount").textContent = `${order.length} / ${state.rows.length}줄`;
+  $("editRows").innerHTML = order.map(i => {
+    const r = state.rows[i];
     const [pc, pl] = PILL[rowStatus(r)];
     const cells = FIELDS.map(f => {
       const auto = isAuto(r, f.k), v = auto ? autoVal(r, f.k) : r[f.k], bad = !auto && f.type === "num" && has(v) && v < 0;
@@ -590,7 +732,7 @@ function renderEdit() {
     }).join("");
     const dv = eff(r, "div"), md = has(r.mockQty) && r.mockQty > 0 && has(dv) ? r.mockQty * dv * k : null;
     return `<tr>${cells}<td class="mockcol">${md !== null ? usd(md) : "−"}</td><td class="l"><span class="pill ${pc}">${pl}</span></td><td><button class="del" data-del="${i}" title="이 줄 삭제" aria-label="삭제">✕</button></td></tr>`;
-  }).join("") || `<tr><td colspan="13" class="l muted">데이터가 없어요. ‘＋ 종목 추가’를 누르세요.</td></tr>`;
+  }).join("") || `<tr><td colspan="13" class="l muted">${state.rows.length ? "검색·필터 조건에 맞는 종목이 없어요." : "데이터가 없어요. ‘＋ 종목 추가’를 누르세요."}</td></tr>`;
 }
 function parseNum(s) {
   if (s === null || s === undefined) return null;
@@ -616,8 +758,9 @@ $("editRows").addEventListener("click", e => {
 });
 $("addRow").addEventListener("click", () => {
   state.rows.push({ ticker: "", exchange: "", name: "", broker: "", qty: null, avg: null, price: null, div: null, freq: "", mockQty: null });
+  $("editQ").value = ""; $("editF").value = "";
   markEdited(); save(); renderEdit();
-  const inputs = $("editRows").querySelectorAll('input[data-k="ticker"]'); inputs[inputs.length - 1].focus();
+  const el = $("editRows").querySelector(`input[data-r="${state.rows.length - 1}"][data-k="ticker"]`); if (el) el.focus();
 });
 $("asOfInput").addEventListener("change", e => { state.asOf = e.target.value; markEdited(); save(); renderDash(); });
 $("fxInput").addEventListener("change", e => { state.fx = parseNum(e.target.value); markEdited(); save(); renderEdit(); renderDash(); });
@@ -721,7 +864,7 @@ $("tab-data").addEventListener("click", () => showTab("data"));
 addEventListener("resize", () => { if (!$("panel-dash").hidden) renderDash(); });
 
 // 시험용으로 노출
-window.__dash = { aggregate, dividends, importSheetCSV, parseNum, rowStatus, get state() { return state; }, set state(v) { state = v; }, showTab };
+window.__dash = { aggregate, dividends, importSheetCSV, parseNum, rowStatus, get state() { return state; }, set state(v) { state = v; }, showTab, renderDash, renderEdit };
 gh = loadCfg();
 start();
 </script>
