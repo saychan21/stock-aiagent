@@ -107,6 +107,41 @@
   .lockkey { display: inline-block; padding: 1px 8px; border: 1px dashed var(--axis); border-radius: 6px; background: var(--grid); }
   .edit th.grp { text-align: center; font-weight: 600; border-bottom: 2px solid var(--axis); }
   .edit .mockcol { background: rgba(244,114,48,0.07); }
+  /* 부서 현황 탭 */
+  #panel-team > .col { max-width: 1440px; margin: 0 auto; }
+  .ochip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
+  .ochip i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+  .o-ai { --oc: var(--bar); } .o-cap { --oc: var(--mock); } .o-auto { --oc: var(--bar); } .o-none { --oc: var(--axis); }
+  .ochip.o-ai i, .ochip.o-cap i, .ochip.o-none i { background: var(--oc); }
+  .ochip.o-auto i, .fill.o-auto { background: repeating-linear-gradient(135deg, var(--bar) 0 3px, transparent 3px 6px); border: 1.5px solid var(--bar); box-sizing: border-box; }
+  #chartTeam .bar { fill: var(--oc); } #chartTeam .bar.o-auto { fill: url(#hatchAuto); stroke: var(--bar); stroke-width: 1.5; }
+  #chartTeam .axl { font-size: 13px; fill: var(--text-primary); } #chartTeam .vall { font-size: 12px; fill: var(--text-secondary); }
+  #chartTeam .hit:hover rect:first-child { fill: var(--grid); opacity: .35; }
+  b.partial { font-size: 10px; font-weight: 600; padding: 0 5px; border-radius: 6px; border: 1px dashed var(--text-secondary); color: var(--text-secondary); }
+  .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .fstep { padding: 6px 12px; border-radius: 16px; font-size: 13px; font-weight: 600; border: 1.5px solid var(--oc); background: color-mix(in srgb, var(--oc) 10%, transparent); }
+  .fstep.o-auto { border-style: dashed; } .arrow { color: var(--text-secondary); }
+  .tier { margin-top: 14px; } .tier h3 { font-size: 14px; margin: 0 0 8px; }
+  .deptgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+  .dept { border: 1px solid var(--border); border-left: 4px solid var(--oc); border-radius: 8px; padding: 10px 12px; background: color-mix(in srgb, var(--oc) 6%, var(--surface-1)); }
+  .dept.o-auto { border-left-style: dashed; }
+  .dept.o-none { background: var(--surface-1); opacity: .62; }
+  .dept.partial { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--oc) 7%, var(--surface-1)) 0 8px, var(--surface-1) 8px 16px); }
+  .dname { font-weight: 600; font-size: 14px; } .dwho { font-size: 12px; margin-top: 3px; font-weight: 600; color: var(--text-primary); }
+  .dept.o-none .dwho { color: var(--text-secondary); font-weight: 400; }
+  .dwhat { font-size: 12px; color: var(--text-secondary); margin-top: 4px; line-height: 1.45; }
+  .staffgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+  .staff { border: 1px solid var(--border); border-top: 4px solid var(--oc); border-radius: 10px; padding: 12px 14px; }
+  .staff.o-auto { border-top-style: dashed; }
+  .staff .shead { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .sname { font-size: 16px; font-weight: 700; } .srole { font-size: 12px; color: var(--text-secondary); }
+  .sshare { display: flex; align-items: center; gap: 8px; margin: 10px 0 6px; font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
+  .sshare .track { flex: 1; height: 8px; background: var(--grid); border-radius: 4px; overflow: hidden; }
+  .sshare .fill { height: 100%; border-radius: 4px; background: var(--oc); }
+  .spurpose { font-size: 13px; margin: 6px 0; line-height: 1.5; } .sdepts { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
+  .staff h4 { font-size: 12px; margin: 10px 0 2px; color: var(--text-secondary); font-weight: 600; }
+  .staff ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.55; }
+  .staff ul.recent { list-style: none; padding: 0; font-size: 12px; } .staff ul.recent span { color: var(--text-secondary); margin-right: 4px; }
   .pill { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 10px; white-space: nowrap; }
   .pill.hold { background: rgba(37,125,224,0.12); color: var(--accent); }
   .pill.watch { background: var(--grid); color: var(--text-secondary); }
@@ -154,6 +189,7 @@
   <div class="tabs" role="tablist" id="appTabs" hidden>
     <button class="tab" role="tab" id="tab-dash" aria-selected="true" aria-controls="panel-dash">📊 대시보드</button>
     <button class="tab" role="tab" id="tab-data" aria-selected="false" aria-controls="panel-data">🗂 보유 데이터 관리</button>
+    <button class="tab" role="tab" id="tab-team" aria-selected="false" aria-controls="panel-team">👥 부서 현황</button>
   </div>
 </header>
 
@@ -300,7 +336,39 @@
 </main>
 
 <footer>투자 권유가 아닌 정보 정리예요. 매매 판단은 캡틴이 해요. · 이 페이지 코드에는 보유 데이터가 없어요. 데이터는 로그인한 뒤 GitHub 비공개 저장소에서만 읽고 써요.</footer>
+
+<!-- ───────── 탭 3: 부서 현황 ───────── -->
+<main id="panel-team" role="tabpanel" aria-labelledby="tab-team" hidden>
+ <div class="col">
+  <div class="tiles" id="teamTiles"></div>
+  <section style="padding:16px 18px">
+    <h2>부서별 업무 비중</h2>
+    <p class="desc" id="teamBasis"></p>
+    <div class="legend" id="teamLegend"></div>
+    <div id="chartTeam"></div>
+    <details style="margin-top:8px"><summary class="desc" style="cursor:pointer;margin:0">표로 보기 (날짜별)</summary>
+      <div style="overflow-x:auto"><table class="sum" id="teamDayTable"></table></div></details>
+  </section>
+  <section style="padding:16px 18px">
+    <h2>일의 흐름</h2>
+    <p class="desc">캡틴은 비서에게만 지시하고, 비서가 직원에게 나눠 맡긴 뒤 검토해서 보고해요.</p>
+    <div class="flow" id="teamFlow"></div>
+  </section>
+  <section style="padding:16px 18px">
+    <h2>자산운용사 조직도에 맞춰 본 우리 팀</h2>
+    <p class="desc">실제 자산운용사 부서마다 우리 팀에서 누가 맡는지 보여요. 회색은 개인 계좌라 해당 없는 부서예요.</p>
+    <div class="legend" id="orgLegend"></div>
+    <div id="teamOrg"></div>
+  </section>
+  <section style="padding:16px 18px">
+    <h2>부서별 상세 역할</h2>
+    <p class="desc" id="teamStaffNote"></p>
+    <div class="staffgrid" id="teamStaff"></div>
+  </section>
+ </div>
+</main>
 <div class="tip" id="tip" hidden></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><pattern id="hatchAuto" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(135)"><rect width="3" height="6" fill="var(--bar)"/></pattern></defs></svg>
 </div>
 
 <script>
@@ -376,16 +444,17 @@ async function flush() {
 addEventListener("beforeunload", e => { if (dirty || saving) { e.preventDefault(); e.returnValue = ""; } });
 function markEdited() { state.source = "웹페이지에서 수정"; }
 async function loadAll() {
-  const [h, m, b, hi] = await Promise.all([ghGetJson("data/holdings.json"), ghGetJson("data/market_data.json"), ghGetJson("data/briefing.json"), ghGetJson("data/history.json")]);
+  const [h, m, b, hi, tm] = await Promise.all([ghGetJson("data/holdings.json"), ghGetJson("data/market_data.json"), ghGetJson("data/briefing.json"), ghGetJson("data/history.json"), ghGetJson("data/team.json")]);
   window.HISTORY = hi && Array.isArray(hi.data.rows) ? hi.data.rows : [];
   state = h ? { ...EMPTY(), ...h.data } : EMPTY(); holdSha = h ? h.sha : null;
   window.MARKET = m ? m.data : null;
   window.BRIEFING = b ? b.data : null;
+  window.TEAM = tm ? tm.data : null;
   if (!h) state.source = "보유 데이터 없음 — 관리 탭에서 추가하거나 CSV를 가져오세요";
   if (h && fillFromMarket()) { markEdited(); save(); }
 }
 function showLogin(msg) {
-  $("login").hidden = false; $("appSub").hidden = true; $("appTabs").hidden = true; $("panel-dash").hidden = true; $("panel-data").hidden = true;
+  $("login").hidden = false; $("appSub").hidden = true; $("appTabs").hidden = true; $("panel-dash").hidden = true; $("panel-data").hidden = true; $("panel-team").hidden = true;
   const c = gh || DEFAULT_REPO; $("ghOwner").value = c.owner; $("ghRepo").value = c.repo; $("ghToken").value = "";
   $("loginMsg").hidden = !msg; $("loginMsg").textContent = msg || "";
 }
@@ -404,7 +473,7 @@ $("ghToken").addEventListener("keydown", e => { if (e.key === "Enter") $("ghLogi
 $("logout").addEventListener("click", () => {
   if ((dirty || saving) && !confirm("아직 저장 안 된 수정이 있어요. 그래도 로그아웃할까요?")) return;
   try { sessionStorage.removeItem(CFG_KEY); localStorage.removeItem(CFG_KEY); } catch (e) {}
-  gh = null; state = EMPTY(); window.MARKET = null; window.BRIEFING = null; window.HISTORY = []; showLogin("로그아웃했어요. 이 기기에 저장된 키를 지웠어요.");
+  gh = null; state = EMPTY(); window.MARKET = null; window.BRIEFING = null; window.HISTORY = []; window.TEAM = null; showLogin("로그아웃했어요. 이 기기에 저장된 키를 지웠어요.");
 });
 
 // ───────── 자동 값 (market_data.js) ─────────
@@ -1017,19 +1086,105 @@ $("exportCsv").addEventListener("click", () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 });
 
+// ───────── 부서 현황 탭 ─────────
+// 데이터: 비공개 저장소 data/team.json (원본 stock-analysis/01_직원/부서표.json + git 기록에서 센 업무 건수)
+const OWNER_CLS = { ai: "o-ai", auto: "o-auto", captain: "o-cap", none: "o-none" };
+function ownerChip(T, o) { return `<span class="ochip ${OWNER_CLS[o] || ""}"><i></i>${esc(T.owners[o] || o)}</span>`; }
+function renderTeam() {
+  const T = window.TEAM;
+  if (!T) {
+    $("teamTiles").innerHTML = `<div class="tile"><div class="label">부서 데이터</div><div class="value">없음</div><div class="note">비공개 저장소에 data/team.json이 아직 없어요.</div></div>`;
+    ["chartTeam", "teamFlow", "teamOrg", "teamStaff", "teamLegend", "orgLegend"].forEach(id => $(id).innerHTML = "");
+    return;
+  }
+  const W = T.workload || { byStaff: {}, byDay: [], total: 0 };
+  const byId = Object.fromEntries(T.staff.map(s => [s.id, s]));
+  const total = W.total || 0;
+  const share = id => total ? (W.byStaff[id] || 0) / total * 100 : 0;
+  const ranked = T.staff.slice().sort((a, b) => (W.byStaff[b.id] || 0) - (W.byStaff[a.id] || 0));
+  const top = ranked[0];
+  const aiCount = T.staff.filter(s => s.owner === "ai").length;
+  const covered = T.org.flatMap(t => t.depts).filter(d => d.owner !== "none");
+  const allDepts = T.org.flatMap(t => t.depts);
+  $("teamTiles").innerHTML = [
+    ["AI 직원", `${aiCount}명`, "한 AI가 역할을 순서대로 맡아요"],
+    ["기록된 일", `${total}건`, `${W.first || "?"} ~ ${W.last || "?"}`],
+    ["가장 바쁜 부서", top ? esc(top.name) : "−", top ? `${W.byStaff[top.id] || 0}건 · ${share(top.id).toFixed(0)}%` : ""],
+    ["맡은 부서", `${covered.length} / ${allDepts.length}`, `해당 없음 ${allDepts.length - covered.length}곳`],
+  ].map(([l, v, n]) => `<div class="tile"><div class="label">${l}</div><div class="value">${v}</div><div class="note">${n}</div></div>`).join("");
+  $("teamBasis").textContent = `기준: ${W.basis || "git 커밋 건수"} 데이터 만든 날 ${T.generated || "?"}.`;
+  const usedOwners = [...new Set(T.staff.map(s => s.owner))];
+  $("teamLegend").innerHTML = usedOwners.map(o => ownerChip(T, o)).join("");
+  $("orgLegend").innerHTML = Object.keys(T.owners).map(o => ownerChip(T, o)).join("") + `<span class="ochip"><b class="partial">일부</b>일부만 맡음</span>`;
+
+  // 가로 막대: 부서별 건수(많은 순)
+  const el = $("chartTeam"), w = Math.max(320, el.clientWidth || 640);
+  const lab = 120, right = 110, rowH = 34, barH = 18, max = Math.max(1, ...ranked.map(s => W.byStaff[s.id] || 0));
+  const x = v => (w - lab - right) * v / max;
+  let svg = `<svg width="${w}" height="${ranked.length * rowH + 4}" role="img" aria-label="부서별 업무 건수">`;
+  ranked.forEach((s, i) => {
+    const v = W.byStaff[s.id] || 0, y = i * rowH + (rowH - barH) / 2, bw = Math.max(v ? 4 : 0, x(v));
+    svg += `<g class="hit" data-id="${esc(s.id)}"><rect x="0" y="${i * rowH}" width="${w}" height="${rowH}" fill="transparent"/>`
+      + `<text x="${lab - 10}" y="${y + barH / 2 + 4}" text-anchor="end" class="axl">${esc(s.name)}</text>`
+      + `<rect x="${lab}" y="${y}" width="${(w - lab - right)}" height="${barH}" fill="var(--grid)" opacity="0.45" rx="4"/>`
+      + (bw ? `<path class="bar ${OWNER_CLS[s.owner]}" d="M${lab},${y} h${Math.max(0, bw - 4)} a4,4 0 0 1 4,4 v${barH - 8} a4,4 0 0 1 -4,4 h${-Math.max(0, bw - 4)} z"/>` : "")
+      + `<text x="${lab + bw + 8}" y="${y + barH / 2 + 4}" class="vall">${v}건 · ${share(s.id).toFixed(0)}%</text></g>`;
+  });
+  el.innerHTML = svg + "</svg>";
+  el.querySelectorAll(".hit").forEach(g => {
+    const s = byId[g.dataset.id];
+    const tipHtml = `<b>${esc(s.name)}</b> · ${esc(s.role)}<br>${W.byStaff[s.id] || 0}건 (${share(s.id).toFixed(1)}%)`
+      + (s.recent && s.recent.length ? `<br><span style="color:var(--text-secondary)">최근: ${esc(s.recent[0].what)}</span>` : "");
+    g.addEventListener("mousemove", e => showTip(e, tipHtml)); g.addEventListener("mouseleave", hideTip);
+  });
+  // 날짜별 표
+  const ids = T.staff.map(s => s.id);
+  $("teamDayTable").innerHTML = `<thead><tr><th class="l">날짜</th>${T.staff.map(s => `<th>${esc(s.name)}</th>`).join("")}<th>합계</th></tr></thead><tbody>`
+    + W.byDay.map(d => `<tr><td class="l">${esc(d.date)}</td>${ids.map(id => `<td>${d[id] || "−"}</td>`).join("")}<td>${ids.reduce((a, id) => a + (d[id] || 0), 0)}</td></tr>`).join("")
+    + `<tr><td class="l"><b>합계</b></td>${ids.map(id => `<td><b>${W.byStaff[id] || 0}</b></td>`).join("")}<td><b>${total}</b></td></tr></tbody>`;
+
+  // 흐름
+  $("teamFlow").innerHTML = (T.flow || []).map((id, i) => {
+    const s = byId[id] || { name: id, owner: "none" };
+    return `${i ? '<span class="arrow" aria-hidden="true">→</span>' : ""}<span class="fstep ${OWNER_CLS[s.owner]}">${esc(s.name)}</span>`;
+  }).join("");
+
+  // 조직도
+  $("teamOrg").innerHTML = T.org.map(t => `<div class="tier"><h3>${esc(t.tier)}</h3><div class="deptgrid">`
+    + t.depts.map(d => `<div class="dept ${OWNER_CLS[d.owner]}${d.partial ? " partial" : ""}">
+        <div class="dname">${esc(d.name)}${d.partial ? ' <b class="partial">일부</b>' : ""}</div>
+        <div class="dwho">${d.staff.length ? d.staff.map(id => esc((byId[id] || { name: id }).name)).join(" · ") : esc(T.owners.none)}</div>
+        <div class="dwhat">${esc(d.what)}</div></div>`).join("")
+    + `</div></div>`).join("");
+
+  // 상세 역할
+  $("teamStaffNote").textContent = `지시서 원본: stock-analysis/01_직원/ (비공개 저장소). 마지막 정리 ${T.updated || "?"}.`;
+  const li = a => a && a.length ? `<ul>${a.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="desc" style="margin:0">−</p>`;
+  $("teamStaff").innerHTML = T.staff.map(s => {
+    const depts = allDepts.filter(d => d.staff.includes(s.id)).map(d => d.name);
+    return `<article class="staff ${OWNER_CLS[s.owner]}">
+      <div class="shead"><div><div class="sname">${esc(s.name)}</div><div class="srole">${esc(s.role)}</div></div>${ownerChip(T, s.owner)}</div>
+      <div class="sshare"><div class="track"><div class="fill ${OWNER_CLS[s.owner]}" style="width:${share(s.id).toFixed(1)}%"></div></div><span>${W.byStaff[s.id] || 0}건 · ${share(s.id).toFixed(0)}%</span></div>
+      <p class="spurpose">${esc(s.purpose)}</p>
+      ${depts.length ? `<div class="sdepts">${depts.map(d => `<span class="pill watch">${esc(d)}</span>`).join(" ")}</div>` : ""}
+      <h4>하는 일</h4>${li(s.does)}
+      ${s.not && s.not.length ? `<h4>안 하는 일</h4>${li(s.not)}` : ""}
+      <h4>만드는 것</h4>${li(s.outputs)}
+      <h4>최근 한 일</h4>${s.recent && s.recent.length ? `<ul class="recent">${s.recent.map(r => `<li><span>${esc(r.date)}</span> ${esc(r.what)}</li>`).join("")}</ul>` : `<p class="desc" style="margin:0">기록 없음</p>`}
+    </article>`;
+  }).join("");
+}
+
 // ───────── 탭 전환 ─────────
 function showTab(which) {
-  const dash = which === "dash";
-  $("tab-dash").setAttribute("aria-selected", dash); $("tab-data").setAttribute("aria-selected", !dash);
-  $("panel-dash").hidden = !dash; $("panel-data").hidden = dash;
-  if (dash) renderDash(); else renderEdit();
+  for (const t of ["dash", "data", "team"]) { $("tab-" + t).setAttribute("aria-selected", t === which); $("panel-" + t).hidden = t !== which; }
+  if (which === "dash") renderDash(); else if (which === "data") renderEdit(); else renderTeam();
 }
-$("tab-dash").addEventListener("click", () => showTab("dash"));
-$("tab-data").addEventListener("click", () => showTab("data"));
-addEventListener("resize", () => { if (!$("panel-dash").hidden) renderDash(); });
+for (const t of ["dash", "data", "team"]) $("tab-" + t).addEventListener("click", () => showTab(t));
+addEventListener("resize", () => { if (!$("panel-dash").hidden) renderDash(); if (!$("panel-team").hidden) renderTeam(); });
 
 // 시험용으로 노출
-window.__dash = { aggregate, dividends, importSheetCSV, parseNum, rowStatus, get state() { return state; }, set state(v) { state = v; }, showTab, renderDash, renderEdit, fillFromMarket, get lookupWant() { return lookupWant; } };
+window.__dash = { aggregate, dividends, importSheetCSV, parseNum, rowStatus, get state() { return state; }, set state(v) { state = v; }, showTab, renderDash, renderEdit, renderTeam, fillFromMarket, get lookupWant() { return lookupWant; } };
 gh = loadCfg();
 start();
 </script>
