@@ -106,6 +106,9 @@
   .del:hover { color: var(--bad-ink); }
   .divbar { display: flex; gap: 2px; height: 8px; margin-top: 4px; }
   .divbar span { display: block; height: 8px; border-radius: 2px; }
+  #login label { display: flex; flex-direction: column; gap: 4px; }
+  #login input[type=text], #login input[type=password] { width: 100%; }
+  .linkbtn { appearance: none; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; padding: 0; text-decoration: underline; }
   footer { color: var(--text-secondary); font-size: 12px; padding: 0 24px 24px; }
 </style>
 </head>
@@ -113,20 +116,30 @@
 <div class="viz-root">
 <header>
   <h1>캡틴 주식 대시보드</h1>
-  <div class="sub">기준일 <strong id="asOfLabel"></strong> · 환율 <strong id="fxLabel"></strong> · 데이터: <span id="sourceLabel"></span> <span id="sampleBadge" class="badge">가상 예시 데이터 — 실제 보유 아님</span></div>
-  <div id="firstUse" class="report" style="margin-top:12px" hidden>
-    <strong>처음 여셨나요?</strong> 지금 보이는 숫자는 가상 예시예요. 내 보유 내역을 보려면
-    <strong>🗂 보유 데이터 관리 → 📥 CSV 가져오기</strong>에서 <code>보유내역_사본.csv</code>(또는 구글 시트에서 내려받은 CSV)를 고르세요.
-    가져온 데이터는 <strong>이 브라우저 안에만</strong> 저장되고 인터넷으로 보내지지 않아요. 다른 PC·휴대폰에서는 한 번씩 다시 가져와야 해요.
-  </div>
-  <div class="tabs" role="tablist">
+  <div class="sub" id="appSub" hidden>기준일 <strong id="asOfLabel"></strong> · 환율 <strong id="fxLabel"></strong> · 데이터: <span id="sourceLabel"></span>
+    · <span id="saveState" class="muted"></span> · <button class="linkbtn" id="logout">로그아웃</button></div>
+  <!-- 로그인: GitHub 키(fine-grained token)로 비공개 저장소의 data/ 파일을 읽고 쓴다 -->
+  <section id="login" class="card" style="max-width:560px;margin-top:16px" hidden>
+    <h2>🔑 GitHub 키로 로그인</h2>
+    <p class="desc">내 보유 데이터는 GitHub 비공개 저장소에 있어요. 이 저장소 하나만 열 수 있는 키를 넣으면 보여요.
+      키는 이 기기의 브라우저에만 저장되고, GitHub 말고 다른 곳으로는 보내지 않아요.</p>
+    <div class="settings" style="flex-direction:column;align-items:stretch;gap:8px">
+      <label>저장소 주인 <input type="text" id="ghOwner" autocomplete="off" spellcheck="false"></label>
+      <label>저장소 이름 <input type="text" id="ghRepo" autocomplete="off" spellcheck="false"></label>
+      <label>키 (github_pat_…) <input type="password" id="ghToken" autocomplete="off" spellcheck="false"></label>
+      <label style="flex-direction:row;gap:6px"><input type="checkbox" id="ghRemember" checked> 이 기기에서 기억하기 (공용 PC면 끄세요)</label>
+    </div>
+    <div class="toolbar" style="margin-top:12px"><button class="btn primary" id="ghLogin">연결</button></div>
+    <div id="loginMsg" class="report" hidden></div>
+  </section>
+  <div class="tabs" role="tablist" id="appTabs" hidden>
     <button class="tab" role="tab" id="tab-dash" aria-selected="true" aria-controls="panel-dash">📊 대시보드</button>
     <button class="tab" role="tab" id="tab-data" aria-selected="false" aria-controls="panel-data">🗂 보유 데이터 관리</button>
   </div>
 </header>
 
 <!-- ───────── 탭 1: 대시보드 ───────── -->
-<main id="panel-dash" role="tabpanel" aria-labelledby="tab-dash">
+<main id="panel-dash" role="tabpanel" aria-labelledby="tab-dash" hidden>
  <div class="layout">
   <div class="col">
     <div class="tiles" id="tiles"></div>
@@ -209,12 +222,13 @@
 <main id="panel-data" role="tabpanel" aria-labelledby="tab-data" hidden>
   <section>
     <h2>보유 데이터 (원장)</h2>
-    <p class="desc">티커 추가·삭제·수정을 하면 바로 저장되고 대시보드에도 바로 반영돼요. 저장은 지금 쓰는 브라우저 안에만 돼요(인터넷으로 보내지 않아요). 백업과 AI 작업용으로 <strong>CSV 내보내기</strong>를 눌러 PC의 <code>My Agent/stock-analysis/02_자료/보유내역_사본.csv</code>로 저장해 주세요.</p>
+    <p class="desc">티커 추가·삭제·수정을 하면 1~2초 뒤 GitHub 비공개 저장소(<code>data/holdings.json</code>)에 자동 저장돼요. 다른 기기에서도 같은 데이터가 보여요. 새로 추가한 티커의 시세는 다음 자동 갱신(평일 하루 1번) 때부터 채워지고, 그 전까지는 직접 입력해도 돼요.</p>
     <div class="toolbar">
       <button class="btn primary" id="addRow">＋ 종목 추가</button>
       <label class="btn">📥 CSV 가져오기 (구글 시트)<input type="file" id="importFile" accept=".csv,text/csv" hidden></label>
       <button class="btn" id="exportCsv">📤 CSV 내보내기</button>
-      <button class="btn" id="resetSample">↺ 가상 예시로 되돌리기</button>
+      <button class="btn" id="reloadGh">↻ GitHub에서 다시 불러오기</button>
+      <button class="btn" id="runMarket" title="키에 Actions 권한이 있어야 해요">⚡ 시세 지금 갱신</button>
     </div>
     <div class="settings">
       <label>기준일 <input type="date" id="asOfInput"></label>
@@ -242,36 +256,12 @@
   </section>
 </main>
 
-<footer>투자 권유가 아닌 정보 정리예요. 매매 판단은 캡틴이 해요. · 공개 웹페이지지만 보유 데이터는 각 브라우저 안에만 저장되고, 이 페이지가 외부로 보내는 데이터는 없어요.</footer>
+<footer>투자 권유가 아닌 정보 정리예요. 매매 판단은 캡틴이 해요. · 이 페이지 코드에는 보유 데이터가 없어요. 데이터는 로그인한 뒤 GitHub 비공개 저장소에서만 읽고 써요.</footer>
 <div class="tip" id="tip" hidden></div>
 </div>
 
-<script src="briefing_data.js"></script>
-<script src="market_data.js"></script>
 <script>
 "use strict";
-// ───────── 저장소 ─────────
-const STORE_KEY = "captain-holdings-v3";
-// ⚠ 공개 웹페이지(GitHub Pages)용 파일이다. 이 파일에는 캡틴의 실제 보유 내역을 절대 넣지 않는다.
-// 실제 보유 내역은 각 브라우저의 '보유 데이터 관리' 탭에서 CSV를 가져오면 그 브라우저 안에만 저장된다.
-// 아래는 화면을 보여 주기 위한 가상 예시(TSTA·TSTB·TSTC는 실제 종목 아님)다.
-const SAMPLE = {
-  source: "가상 예시 — 내 보유 내역은 ‘보유 데이터 관리’ 탭에서 CSV 가져오기", sample: true, asOf: "",
-  fx: 1326.78, fxNote: "기본값 — 관리 탭에서 바꿀 수 있어요", tax: 15,
-  rows: [
-    { ticker: "TSTA", exchange: "-", name: "가상종목 A", broker: "가상", qty: 10, avg: 150.00, price: 180.00, div: 2.00, freq: "Quarterly", mockQty: null },
-    { ticker: "TSTB", exchange: "-", name: "가상종목 B", broker: "가상", qty: 5,  avg: 400.00, price: 360.00, div: null, freq: "",          mockQty: null },
-    { ticker: "TSTC", exchange: "-", name: "가상종목 C", broker: "가상", qty: 20, avg: 50.00,  price: 55.50,  div: 3.00, freq: "Monthly",   mockQty: 100 }
-  ]
-};
-let state = load();
-function load() {
-  try { const s = JSON.parse(localStorage.getItem(STORE_KEY)); if (s && Array.isArray(s.rows)) return s; } catch (e) {}
-  return structuredClone(SAMPLE);
-}
-function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {} }
-function markEdited() { if (state.sample) { state.sample = false; state.source = "캡틴 직접 수정"; } }
-
 // ───────── 공통 ─────────
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -284,6 +274,91 @@ const both = n => `${usd(n)} (${krw(n)})`;
 const pct = n => (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toFixed(2) + "%";
 const sign = n => n > 0 ? "pos" : n < 0 ? "neg" : "";
 const keep = () => 1 - (has(state.tax) ? state.tax : 15) / 100;
+
+// ───────── 저장소: GitHub 비공개 저장소 ─────────
+// ⚠ 공개 웹페이지 코드다. 보유 데이터·키를 이 파일에 절대 넣지 않는다.
+// 데이터는 로그인 뒤 GitHub API로 비공개 저장소의 data/holdings.json(보유), data/market_data.json(자동 시세), data/briefing.json(브리핑)을 읽는다.
+const CFG_KEY = "captain-gh-v1";
+const DEFAULT_REPO = { owner: "saychan21", repo: "AI-Agent-Stock-Management" };
+const EMPTY = () => ({ source: "", sample: false, asOf: "", fx: 1326.78, fxNote: "", tax: 15, rows: [] });
+let state = EMPTY(), gh = null, holdSha = null, saveTimer = null, saving = false, dirty = false;
+function loadCfg() {
+  for (const name of ["sessionStorage", "localStorage"]) { try { const c = JSON.parse(window[name].getItem(CFG_KEY)); if (c && c.token) return c; } catch (e) {} }
+  return null;
+}
+function storeCfg(c, remember) {
+  try { sessionStorage.removeItem(CFG_KEY); localStorage.removeItem(CFG_KEY); (remember ? localStorage : sessionStorage).setItem(CFG_KEY, JSON.stringify(c)); } catch (e) {}
+}
+const b64d = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, "")), c => c.charCodeAt(0)));
+const b64e = s => { const u = new TextEncoder().encode(s); let bin = ""; for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(bin); };
+const ghUrl = p => `https://api.github.com/repos/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/${p}`;
+const ghHdr = () => ({ Authorization: `Bearer ${gh.token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" });
+class GhError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
+async function ghFetch(path, opt = {}) {
+  const r = await fetch(ghUrl(path), { ...opt, cache: "no-store", headers: { ...ghHdr(), ...(opt.headers || {}) } });
+  if (!r.ok) {
+    const why = r.status === 401 ? "키가 틀렸거나 만료됐어요." : r.status === 403 ? "키에 이 작업 권한이 없어요(또는 잠시 사용량 초과)." :
+      r.status === 404 ? "저장소나 파일을 못 찾았어요. 저장소 이름과 키의 저장소 선택을 확인해 주세요." : `GitHub 응답 ${r.status}`;
+    throw new GhError(r.status, why);
+  }
+  return r.status === 204 ? null : r.json();
+}
+async function ghGetJson(file) {
+  try { const j = await ghFetch(`contents/${file}?ref=main`); return { sha: j.sha, data: JSON.parse(b64d(j.content)) }; }
+  catch (e) { if (e.status === 404) return null; throw e; }
+}
+async function ghPutJson(file, obj, sha, message) {
+  const body = { message, content: b64e(JSON.stringify(obj, null, 1) + "\n"), branch: "main" };
+  if (sha) body.sha = sha;
+  const j = await ghFetch(`contents/${file}`, { method: "PUT", body: JSON.stringify(body) });
+  return j.content.sha;
+}
+function setSaveState(t) { $("saveState").textContent = t; }
+// 고칠 때마다 부름 → 1.5초 모아서 GitHub에 저장
+function save() { dirty = true; setSaveState("저장 대기…"); clearTimeout(saveTimer); saveTimer = setTimeout(flush, 1500); }
+async function flush() {
+  if (saving) { saveTimer = setTimeout(flush, 800); return; }
+  if (!dirty) return;
+  saving = true; dirty = false; setSaveState("저장 중…");
+  const msg = `보유 데이터 수정 (웹페이지) ${new Date().toISOString().slice(0, 16).replace("T", " ")}`;
+  try {
+    try { holdSha = await ghPutJson("data/holdings.json", state, holdSha, msg); }
+    catch (e) { if (e.status !== 409 && e.status !== 422) throw e; const cur = await ghGetJson("data/holdings.json"); holdSha = await ghPutJson("data/holdings.json", state, cur && cur.sha, msg); }
+    setSaveState(dirty ? "저장 대기…" : `✓ GitHub에 저장됨 ${new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}`);
+  } catch (e) { dirty = true; setSaveState(`⚠ 저장 실패: ${e.message} 페이지를 닫지 말고 잠시 뒤 다시 고쳐 보세요.`); }
+  finally { saving = false; }
+}
+addEventListener("beforeunload", e => { if (dirty || saving) { e.preventDefault(); e.returnValue = ""; } });
+function markEdited() { state.source = "웹페이지에서 수정"; }
+async function loadAll() {
+  const [h, m, b] = await Promise.all([ghGetJson("data/holdings.json"), ghGetJson("data/market_data.json"), ghGetJson("data/briefing.json")]);
+  state = h ? { ...EMPTY(), ...h.data } : EMPTY(); holdSha = h ? h.sha : null;
+  window.MARKET = m ? m.data : null;
+  window.BRIEFING = b ? b.data : null;
+  if (!h) state.source = "보유 데이터 없음 — 관리 탭에서 추가하거나 CSV를 가져오세요";
+}
+function showLogin(msg) {
+  $("login").hidden = false; $("appSub").hidden = true; $("appTabs").hidden = true; $("panel-dash").hidden = true; $("panel-data").hidden = true;
+  const c = gh || DEFAULT_REPO; $("ghOwner").value = c.owner; $("ghRepo").value = c.repo; $("ghToken").value = "";
+  $("loginMsg").hidden = !msg; $("loginMsg").textContent = msg || "";
+}
+async function start() {
+  if (!gh) return showLogin();
+  $("login").hidden = true; $("appSub").hidden = false; $("appTabs").hidden = false; setSaveState("불러오는 중…");
+  try { await loadAll(); setSaveState("✓ GitHub과 연결됨"); showTab("dash"); }
+  catch (e) { if (e.status === 401 || e.status === 404) { showLogin(e.message); } else { setSaveState(`⚠ 불러오기 실패: ${e.message}`); showTab("dash"); } }
+}
+$("ghLogin").addEventListener("click", () => {
+  const c = { owner: $("ghOwner").value.trim(), repo: $("ghRepo").value.trim(), token: $("ghToken").value.trim() };
+  if (!c.owner || !c.repo || !c.token) { $("loginMsg").hidden = false; $("loginMsg").textContent = "세 칸을 모두 채워 주세요."; return; }
+  gh = c; storeCfg(c, $("ghRemember").checked); start();
+});
+$("ghToken").addEventListener("keydown", e => { if (e.key === "Enter") $("ghLogin").click(); });
+$("logout").addEventListener("click", () => {
+  if ((dirty || saving) && !confirm("아직 저장 안 된 수정이 있어요. 그래도 로그아웃할까요?")) return;
+  try { sessionStorage.removeItem(CFG_KEY); localStorage.removeItem(CFG_KEY); } catch (e) {}
+  gh = null; state = EMPTY(); window.MARKET = null; window.BRIEFING = null; showLogin("로그아웃했어요. 이 기기에 저장된 키를 지웠어요.");
+});
 
 // ───────── 자동 값 (market_data.js) ─────────
 // 자동으로 받아 온 현재가·주당 연배당·배당주기가 있으면 그 값을 쓰고, 관리 탭에서 수정할 수 없게 잠근다.
@@ -445,8 +520,6 @@ function renderDash() {
   $("asOfLabel").textContent = state.asOf || "미입력";
   $("fxLabel").textContent = fx() ? `₩${fx().toLocaleString("ko-KR", { maximumFractionDigits: 2 })}/$` : "미입력";
   $("sourceLabel").textContent = state.source || "";
-  $("sampleBadge").hidden = !state.sample;
-  $("firstUse").hidden = !state.sample;
   $("tiles").innerHTML =
     tile("총 평가금액", agg.totValue, "", `${agg.list.length}종목`) +
     tile("총 매수금액", agg.totCost, "", "평단 × 수량") +
@@ -475,7 +548,7 @@ function renderDash() {
     $("brDate").textContent = `· ${B.date}`;
     $("brQuality").textContent = B.quality || "";
     $("brMacro").innerHTML = (B.macro || []).map(t => `<li>${esc(t)}</li>`).join("");
-    $("brHold").innerHTML = (B.holdings || []).length ? B.holdings.map(([t, s]) => `<li><strong>${esc(t)}</strong> ${esc(s)}</li>`).join("") : `<li class="muted">공개 페이지에는 보유 종목 이름을 싣지 않아요. 아래 ‘브리핑 전체’에서 확인하세요.</li>`;
+    $("brHold").innerHTML = (B.holdings || []).map(([t, s]) => `<li><strong>${esc(t)}</strong> ${esc(s)}</li>`).join("") || `<li class="muted">없음</li>`;
     $("brWatch").textContent = (B.watch || []).join(" · ");
     $("brLink").textContent = B.fileLabel || B.file; $("brLink").href = B.file; $("brLink").target = "_blank"; $("brLink").rel = "noopener";
   }
@@ -484,8 +557,9 @@ function renderDash() {
   $("watchList").innerHTML = watch.length ? watch.map(t => `<span class="pill watch" style="font-size:13px;margin:0 6px 6px 0">${esc(t)}</span>`).join("") : "관심 종목이 없어요.";
   const amb = state.rows.filter(r => rowStatus(r) === "amb").length;
   $("statusList").innerHTML = [
-    `보유 데이터: ${esc(state.source)}${state.sample ? " — 가상 예시예요. ‘보유 데이터 관리’ 탭에서 CSV를 가져오면 내 보유 내역으로 바뀌어요." : ""}`,
-    M() ? `현재가·배당: 자동 값 우선 (${esc(M().source)} · 기준 ${esc(M().asOf)}). 자동 값이 없는 티커는 직접 입력한 값.`
+    `보유 데이터: ${esc(state.source)} (GitHub 비공개 저장소 data/holdings.json)`,
+    M() ? `현재가·배당: 자동 값 우선 (${esc(M().source)} · 기준 ${esc(M().asOf)}). 자동 값이 없는 티커는 직접 입력한 값.` +
+          ((M().failed || []).length ? ` ⚠ 못 받아 온 티커: ${M().failed.map(esc).join(", ")}` : "")
         : `현재가·배당: 직접 입력한 값(구글 시트 값 옮김). 기준일 ${esc(state.asOf || "미입력")}. 자동 값 연결 전이며 실시간 시세 아님.`,
     `환율: ${fx() ? "₩" + fx().toLocaleString("ko-KR", { maximumFractionDigits: 2 }) + "/$" : "미입력"} (${esc(state.fxNote || "기준 미입력")}). 실시간 환율 아님 — 관리 탭에서 바꿀 수 있어요.`,
     agg.missing.length ? `현재가가 비어서 차트에서 빠진 티커: ${agg.missing.map(esc).join(", ")}` : `현재가 누락: 없음`,
@@ -549,9 +623,16 @@ $("asOfInput").addEventListener("change", e => { state.asOf = e.target.value; ma
 $("fxInput").addEventListener("change", e => { state.fx = parseNum(e.target.value); markEdited(); save(); renderEdit(); renderDash(); });
 $("fxNoteInput").addEventListener("change", e => { state.fxNote = e.target.value.trim(); markEdited(); save(); renderDash(); });
 $("taxInput").addEventListener("change", e => { state.tax = parseNum(e.target.value); markEdited(); save(); renderEdit(); renderDash(); });
-$("resetSample").addEventListener("click", () => {
-  if (!confirm("지금 이 브라우저의 데이터를 지우고 가상 예시로 되돌릴까요? 먼저 CSV로 내보내 두는 걸 추천해요.")) return;
-  state = structuredClone(SAMPLE); save(); $("importReport").hidden = true; renderEdit(); renderDash();
+$("reloadGh").addEventListener("click", async () => {
+  if ((dirty || saving) && !confirm("아직 저장 안 된 수정이 있어요. 버리고 다시 불러올까요?")) return;
+  clearTimeout(saveTimer); dirty = false;
+  try { await loadAll(); setSaveState("✓ 다시 불러옴"); $("importReport").hidden = true; renderEdit(); renderDash(); } catch (e) { alert(e.message); }
+});
+$("runMarket").addEventListener("click", async () => {
+  try {
+    await ghFetch("actions/workflows/market-data.yml/dispatches", { method: "POST", body: JSON.stringify({ ref: "main" }) });
+    alert("시세 갱신을 시작했어요. 1~2분 뒤 ‘GitHub에서 다시 불러오기’를 눌러 주세요.");
+  } catch (e) { alert(`시세 갱신을 시작하지 못했어요: ${e.message}\n키에 ‘Actions: 읽기·쓰기’ 권한이 있는지 확인하거나, GitHub의 Actions 화면에서 Run workflow를 눌러 주세요.`); }
 });
 
 // ───────── CSV 가져오기 / 내보내기 ─────────
@@ -640,8 +721,9 @@ $("tab-data").addEventListener("click", () => showTab("data"));
 addEventListener("resize", () => { if (!$("panel-dash").hidden) renderDash(); });
 
 // 시험용으로 노출
-window.__dash = { aggregate, dividends, importSheetCSV, parseNum, rowStatus, get state() { return state; } };
-renderDash();
+window.__dash = { aggregate, dividends, importSheetCSV, parseNum, rowStatus, get state() { return state; }, set state(v) { state = v; }, showTab };
+gh = loadCfg();
+start();
 </script>
 </body>
 </html>
