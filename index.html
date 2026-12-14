@@ -102,12 +102,12 @@
   .brcal li.mine { font-weight: 600; }
   .foot { font-size: 12px; margin: 10px 0 0; }
   .desk:not(.full) .ext { display: none; }
-  .tklist { position: fixed; z-index: 20; width: 440px; max-height: 320px; overflow-y: auto; background: var(--surface-1); border: 1px solid var(--border);
+  .tklist { position: fixed; z-index: 20; width: 440px; max-height: 360px; overflow-y: auto; overscroll-behavior: contain; background: var(--surface-1); border: 1px solid var(--border);
     border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.18); font-size: 13px; }
   .tkitem { display: grid; grid-template-columns: 64px 1fr auto; gap: 8px; padding: 6px 10px; cursor: pointer; align-items: baseline; }
   .tkitem span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tkitem em { font-style: normal; color: var(--text-secondary); font-size: 11px; }
   .tkitem u { text-decoration: none; color: var(--accent); }
-  .tkitem:hover, .tkitem.on { background: var(--grid); } .tkmore { padding: 6px 10px; color: var(--text-secondary); font-size: 11px; }
+  .tkitem:hover, .tkitem.on { background: var(--grid); } .tkmore { padding: 6px 10px; color: var(--text-secondary); font-size: 11px; position: sticky; bottom: 0; background: var(--surface-1); border-top: 1px solid var(--grid); }
   .tiles.sig6 { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
   .tiles.sig6 .tile { padding: 10px 12px; } .tiles.sig6 .value { font-size: 20px; }
   .tiles.sig6 .tile:not(.on) { opacity: .55; } .tiles.sig6 .tile.on { border-color: var(--warn-ink); }
@@ -594,24 +594,44 @@ function tkSearch(q) {
     else if (q.length >= 2 && nm.length < 30 && (" " + r[1].toUpperCase()).includes(" " + q)) nm.push(r);
   }
   pre.sort((a, b) => a[0].length - b[0].length || a[3] - b[3] || a[0].localeCompare(b[0]));
-  return exact.concat(pre, nm).slice(0, 60);
+  return exact.concat(pre, nm).slice(0, 1000);
 }
 function tkHide() { if (TK.box) TK.box.hidden = true; TK.input = null; TK.items = []; TK.idx = -1; }
 function tkShow(el) {
   if (!TK.rows) { loadTickers(); return; }
   if (!TK.box) {
     TK.box = document.createElement("div"); TK.box.className = "tklist"; TK.box.setAttribute("role", "listbox"); TK.box.hidden = true; (document.querySelector(".viz-root") || document.body).appendChild(TK.box);
-    TK.box.addEventListener("mousedown", e => { const li = e.target.closest("[data-i]"); if (!li) return; e.preventDefault(); tkPick(+li.dataset.i); });
+    // 목록 안을 누르면(스크롤 막대 끌기 포함) 입력칸 포커스를 잃지 않게 한다
+    TK.box.addEventListener("mousedown", e => { e.preventDefault(); const li = e.target.closest("[data-i]"); if (li) tkPick(+li.dataset.i); });
+    TK.box.addEventListener("mousemove", e => { const li = e.target.closest("[data-i]"); if (li && +li.dataset.i !== TK.idx) { TK.idx = +li.dataset.i; tkMark(false); } });
   }
   TK.input = el; TK.items = tkSearch(el.value); TK.idx = -1;
   if (!TK.items.length || !el.value.trim()) { TK.box.hidden = true; return; }
-  const q = el.value.trim().toUpperCase(), more = TK.items.length === 60 ? `<div class="tkmore">더 많아요 — 글자를 더 치면 좁혀져요</div>` : "";
+  const q = el.value.trim().toUpperCase(), more = `<div class="tkmore">${TK.items.length.toLocaleString()}개${TK.items.length === 1000 ? "까지" : ""} · ↑↓ 이동 · Enter 선택 · Esc 닫기</div>`;
   TK.box.innerHTML = TK.items.map((r, i) => `<div class="tkitem" role="option" data-i="${i}"><b>${r[0].startsWith(q) ? `<u>${esc(r[0].slice(0, q.length))}</u>${esc(r[0].slice(q.length))}` : esc(r[0])}</b><span>${esc(r[1])}</span><em>${esc(r[2])}${r[3] ? " · ETF" : ""}</em></div>`).join("") + more;
-  const b = el.getBoundingClientRect();
-  Object.assign(TK.box.style, { left: b.left + "px", top: (b.bottom + 2) + "px" });
-  TK.box.hidden = false; TK.box.scrollTop = 0;
+  TK.box.hidden = false; TK.box.scrollTop = 0; tkPlace();
 }
-function tkMark() { TK.box.querySelectorAll(".tkitem").forEach((d, i) => d.classList.toggle("on", i === TK.idx)); const on = TK.box.querySelector(".tkitem.on"); if (on) on.scrollIntoView({ block: "nearest" }); }
+// 입력칸 아래 공간이 모자라면 위로 펼치고, 화면 안에 다 들어오게 높이를 맞춘다
+function tkPlace() {
+  if (!TK.box || TK.box.hidden || !TK.input) return;
+  const b = TK.input.getBoundingClientRect(), vh = window.innerHeight, vw = window.innerWidth;
+  if (b.bottom < 0 || b.top > vh) { tkHide(); return; }
+  const below = vh - b.bottom - 10, above = b.top - 10, want = Math.min(360, TK.box.scrollHeight + 2);
+  const down = below >= Math.min(want, 220) || below >= above, room = Math.max(120, down ? below : above);
+  TK.box.style.maxHeight = Math.min(360, room) + "px";
+  const h = TK.box.offsetHeight, w = TK.box.offsetWidth;
+  TK.box.style.left = Math.max(4, Math.min(b.left, vw - w - 8)) + "px";
+  TK.box.style.top = (down ? b.bottom + 2 : b.top - 2 - h) + "px";
+}
+// 방향키로 고른 줄이 항상 목록 안에 보이게 목록만 스크롤한다(페이지는 움직이지 않음)
+function tkMark(scroll = true) {
+  const list = TK.box.querySelectorAll(".tkitem");
+  list.forEach((d, i) => { d.classList.toggle("on", i === TK.idx); d.setAttribute("aria-selected", i === TK.idx ? "true" : "false"); });
+  const on = list[TK.idx]; if (!on || !scroll) return;
+  if (on.offsetTop < TK.box.scrollTop) { TK.box.scrollTop = on.offsetTop; return; }
+  const foot = TK.box.querySelector(".tkmore"), view = TK.box.clientHeight - (foot ? foot.offsetHeight : 0); // 아래 안내 줄에 가리지 않게
+  if (on.offsetTop + on.offsetHeight > TK.box.scrollTop + view) TK.box.scrollTop = on.offsetTop + on.offsetHeight - view;
+}
 function tkPick(i) {
   const el = TK.input, r = TK.items[i]; if (!el || !r) return;
   el.value = r[0]; tkHide();
@@ -1127,16 +1147,18 @@ function parseNum(s) {
 }
 $("editRows").addEventListener("input", e => { if (e.target.dataset.k === "ticker") tkShow(e.target); });
 $("editRows").addEventListener("focusin", e => { if (e.target.dataset.k === "ticker") loadTickers(); });
-$("editRows").addEventListener("focusout", e => { if (e.target === TK.input) setTimeout(tkHide, 0); });
+$("editRows").addEventListener("focusout", e => { if (e.target === TK.input) setTimeout(() => { if (document.activeElement !== TK.input) tkHide(); }, 0); });
 $("editRows").addEventListener("keydown", e => {
   if (e.target !== TK.input || !TK.box || TK.box.hidden) return;
-  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); const n = TK.items.length; TK.idx = (TK.idx + (e.key === "ArrowDown" ? 1 : -1) + n) % n; tkMark(); }
+  const n = TK.items.length, step = { ArrowDown: 1, ArrowUp: -1, PageDown: 8, PageUp: -8 }[e.key];
+  if (step) { e.preventDefault(); TK.idx = TK.idx < 0 ? (step > 0 ? 0 : n - 1) : Math.max(0, Math.min(n - 1, TK.idx + step)); tkMark(); }
   else if (e.key === "Enter") { e.preventDefault(); tkPick(TK.idx >= 0 ? TK.idx : 0); }
   else if (e.key === "Escape") { e.preventDefault(); tkHide(); }
   else if (e.key === "Tab" && TK.idx >= 0) { const el = TK.input; el.value = TK.items[TK.idx][0]; tkHide(); }
   else if (e.key === "Tab") tkHide();
 });
-window.addEventListener("scroll", tkHide, true); window.addEventListener("resize", tkHide);
+// 목록 자체를 스크롤할 때는 닫지 않고, 페이지·표가 스크롤되면 입력칸을 따라 자리만 옮긴다
+window.addEventListener("scroll", e => { if (TK.box && e.target !== TK.box) tkPlace(); }, true); window.addEventListener("resize", tkPlace);
 $("editRows").addEventListener("change", e => {
   const el = e.target; if (!el.dataset.k || el.readOnly) return;
   const r = state.rows[+el.dataset.r];
