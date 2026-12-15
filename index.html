@@ -233,7 +233,7 @@
   </section>
   <div class="tabs" role="tablist" id="appTabs" hidden>
     <button class="tab" role="tab" id="tab-dash" aria-selected="true" aria-controls="panel-dash">📊 대시보드</button>
-    <button class="tab" role="tab" id="tab-data" aria-selected="false" aria-controls="panel-data">🗂 보유 데이터 관리</button>
+    <button class="tab" role="tab" id="tab-data" aria-selected="false" aria-controls="panel-data">🗂 보유 주식</button>
     <button class="tab" role="tab" id="tab-desk" aria-selected="false" aria-controls="panel-desk">🧭 운용 점검</button>
     <button class="tab" role="tab" id="tab-team" aria-selected="false" aria-controls="panel-team">👥 부서 현황</button>
   </div>
@@ -316,7 +316,7 @@
         </table>
         <h3>월별 표</h3>
         <table><thead><tr><th class="l">월</th><th>현재</th><th>모의</th><th>합계</th><th class="l">종목</th></tr></thead><tbody id="divCalRows"></tbody></table>
-        <p class="muted" style="margin-top:8px">모의 수량은 ‘보유 데이터 관리’ 탭 오른쪽 주황색 칸에서 입력해요.</p>
+        <p class="muted" style="margin-top:8px">모의 수량은 ‘보유 주식’ 탭 오른쪽 주황색 칸에서 입력해요.</p>
       </details>
     </section>
    </aside>
@@ -336,10 +336,10 @@
  </div>
 </main>
 
-<!-- ───────── 탭 2: 보유 데이터 관리 ───────── -->
+<!-- ───────── 탭 2: 보유 주식 ───────── -->
 <main id="panel-data" role="tabpanel" aria-labelledby="tab-data" hidden>
   <section>
-    <h2>보유 데이터 (원장)</h2>
+    <h2>보유 주식 (원장)</h2>
     <p class="desc">티커 추가·삭제·수정을 하면 1~2초 뒤 GitHub 비공개 저장소(<code>data/holdings.json</code>)에 자동 저장돼요. 다른 기기에서도 같은 데이터가 보여요. 새로 추가한 티커의 시세는 다음 자동 갱신(평일 하루 1번) 때부터 채워지고, 그 전까지는 직접 입력해도 돼요.</p>
     <div class="toolbar">
       <button class="btn primary" id="addRow">＋ 종목 추가</button>
@@ -534,7 +534,7 @@ async function loadAll() {
   window.TEAM = tm ? tm.data : null;
   window.REPORTS = rp ? rp.data : null;
   window.CHECKUP = ck ? ck.data : null;
-  if (!h) state.source = "보유 데이터 없음 — 관리 탭에서 추가하거나 CSV를 가져오세요";
+  if (!h) state.source = "보유 데이터 없음 — ‘보유 주식’ 탭에서 추가하거나 CSV를 가져오세요";
 }
 function showLogin(msg) {
   $("login").hidden = false; $("appSub").hidden = true; $("appTabs").hidden = true; $("panel-dash").hidden = true; $("panel-data").hidden = true; $("panel-team").hidden = true; $("panel-desk").hidden = true;
@@ -722,7 +722,7 @@ function niceMax(v) { if (v <= 0) return 1; const p = Math.pow(10, Math.floor(Ma
 
 function chartValue(el, agg) {
   const { list } = agg;
-  if (!list.length) { el.innerHTML = `<p class="muted">보유 종목이 없어요. ‘보유 데이터 관리’ 탭에서 추가하거나 CSV를 가져오세요.</p>`; return; }
+  if (!list.length) { el.innerHTML = `<p class="muted">보유 종목이 없어요. ‘보유 주식’ 탭에서 추가하거나 CSV를 가져오세요.</p>`; return; }
   const W = Math.max(el.clientWidth, 320), RIGHT = 130, plotW = W - LABEL_W - RIGHT, top = 18;
   const H = top + list.length * ROW_H + 6;
   const max = niceMax(Math.max(...list.map(g => Math.max(g.value, g.cost))));
@@ -840,7 +840,7 @@ function renderDash() {
     autoFx() ? `환율: ₩${fx().toLocaleString("ko-KR", { maximumFractionDigits: 2 })}/$ — 자동 (${esc(autoFx().source || "Yahoo")} · ${esc(autoFx().date || "")}${autoFx().stale ? " · 이전 값" : ""}). 실시간은 아니고 시세 갱신 때 함께 받아요.`
              : `환율: ${fx() ? "₩" + fx().toLocaleString("ko-KR", { maximumFractionDigits: 2 }) + "/$" : "미입력"} (${esc(state.fxNote || "기준 미입력")}). 직접 입력한 값 — 자동 환율이 아직 없어요.`,
     agg.missing.length ? `현재가가 비어서 차트에서 빠진 티커: ${agg.missing.map(esc).join(", ")}` : `현재가 누락: 없음`,
-    amb ? `애매한 줄 ${amb}개가 차트에서 빠졌어요. ‘보유 데이터 관리’ 탭에서 고치거나 삭제하세요.` : `애매한 줄: 없음`
+    amb ? `애매한 줄 ${amb}개가 차트에서 빠졌어요. ‘보유 주식’ 탭에서 고치거나 삭제하세요.` : `애매한 줄: 없음`
   ].map(t => `<li>${t}</li>`).join("");
 }
 
