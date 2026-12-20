@@ -295,19 +295,26 @@
    </div>
    <aside class="col">
     <section>
-      <h2>배당금 (세후 · 예상)</h2>
+      <h2>현재 배당 <small class="muted" style="font-weight:400;font-size:13px">세후 · 예상</small></h2>
       <div class="tiles small" id="divNow"></div>
-      <h3>월별 배당 달력</h3>
-      <div class="legend"><span><i style="background:var(--bar)"></i>현재</span><span><i style="background:var(--mock)"></i>모의</span></div>
-      <div id="chartDivCal"></div>
-      <p class="muted" id="divCalNote" style="margin:6px 0 0;font-size:12px"></p>
+      <h3>월별 배당</h3>
+      <div id="chartDivNow"></div>
+      <p class="muted" id="divNoteNow" style="margin:6px 0 0;font-size:12px"></p>
+    </section>
+    <section>
+      <h2>모의 배당 <small class="muted" style="font-weight:400;font-size:13px">모의 수량 기준 · 세후</small></h2>
+      <div class="tiles small" id="divMock"></div>
+      <h3>월별 모의 배당</h3>
+      <div id="chartDivMock"></div>
+      <p class="muted" id="divNoteMock" style="margin:6px 0 0;font-size:12px"></p>
+      <h3>현재 + 모의 합계</h3>
+      <div class="tiles small" id="divSum"></div>
+      <p class="muted" style="margin-top:8px;font-size:12px">모의 수량은 ‘보유 주식’ 탭 오른쪽 주황색 칸에서 입력해요.</p>
+    </section>
+    <section>
       <details>
-        <summary>모의 배당 · 종목별 배당 자세히</summary>
+        <summary>종목별 · 월별 배당 표</summary>
         <p class="desc" id="divDesc" style="margin-top:8px"></p>
-        <h3>모의 배당 · 모의 수량 기준</h3>
-        <div class="tiles small" id="divMock"></div>
-        <h3>모의 반영 후 합계</h3>
-        <div class="tiles small" id="divSum"></div>
         <h3>종목별 연 배당</h3>
         <table>
           <thead><tr><th class="l">티커</th><th>현재 연</th><th>모의 연</th></tr></thead>
@@ -316,7 +323,6 @@
         </table>
         <h3>월별 표</h3>
         <table><thead><tr><th class="l">월</th><th>현재</th><th>모의</th><th>합계</th><th class="l">종목</th></tr></thead><tbody id="divCalRows"></tbody></table>
-        <p class="muted" style="margin-top:8px">모의 수량은 ‘보유 주식’ 탭 오른쪽 주황색 칸에서 입력해요.</p>
       </details>
     </section>
    </aside>
@@ -1010,47 +1016,54 @@ function divCalendar(rows) {
   }
   return { months, noMonth };
 }
-function chartDivCal(el, cal) {
-  const { months } = cal, tot = months.map(x => x.now + x.mock), max = Math.max(...tot);
-  if (!(max > 0)) { el.innerHTML = `<p class="muted">${M() && Object.values(M().quotes).some(q => q.divs) ? "배당을 주는 보유·모의 종목이 없어요." : "배당 날짜가 아직 없어요. 다음 시세 갱신 뒤에 보여요."}</p>`; return; }
-  const W = Math.max(el.clientWidth, 280), H = 172, L = 44, R = 4, T = 10, B = 22, pw = W - L - R, ph = H - T - B;
-  const top = niceMax(max), slot = pw / 12, bw = Math.min(22, slot - 6), y = v => T + ph - v / top * ph;
-  let s = `<svg width="${W}" height="${H}" role="img" aria-label="월별 예상 배당 막대 그래프">`;
+// 월별 배당 선 그래프 (key: "now" 현재 / "mock" 모의). 가로 기준선 + 월별 점, 마우스를 올리면 그 달 종목별 금액.
+function chartDivLine(el, cal, key, color, name) {
+  const months = cal.months, vals = months.map(x => x[key]), max = Math.max(...vals);
+  if (!(max > 0)) {
+    el.innerHTML = `<p class="muted">${key === "mock" ? "모의 수량을 넣은 배당 종목이 없어요." : M() && Object.values(M().quotes).some(q => q.divs) ? "배당을 주는 보유 종목이 없어요." : "배당 날짜가 아직 없어요. 다음 시세 갱신 뒤에 보여요."}</p>`;
+    return;
+  }
+  const W = Math.max(el.clientWidth, 280), H = 172, L = 44, R = 12, T = 18, B = 22, pw = W - L - R, ph = H - T - B;
+  const top = niceMax(max), x = i => L + pw * (i + 0.5) / 12, y = v => T + ph - v / top * ph;
+  let s = `<svg width="${W}" height="${H}" role="img" aria-label="월별 ${name} 배당 선 그래프">`;
   for (let i = 0; i <= 2; i++) {
     const v = top * i / 2;
     s += `<line x1="${L}" x2="${L + pw}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${L - 6}" y="${y(v) + 4}" font-size="11" fill="var(--text-secondary)" text-anchor="end">${usd0(v)}</text>`;
   }
-  const bar = (x, y0, h, fill, round) => {
-    if (h <= 0) return "";
-    const r = round ? Math.min(4, h, bw / 2) : 0;
-    return `<path d="M${x},${y0 + h} V${y0 + r} q0,-${r} ${r},-${r} H${x + bw - r} q${r},0 ${r},${r} V${y0 + h} Z" fill="${fill}"/>`;
-  };
-  months.forEach((mo, i) => {
-    const x = L + i * slot + (slot - bw) / 2, hn = mo.now / top * ph, hm = mo.mock / top * ph;
-    const gap = hn > 0 && hm > 0 ? 2 : 0, yn = T + ph - hn, ym = yn - gap - hm;
-    s += `<g data-m="${i}"><rect x="${L + i * slot}" y="${T}" width="${slot}" height="${ph}" fill="transparent"/>`;
-    s += bar(x, yn, hn, "var(--bar)", hm <= 0) + bar(x, ym, hm, "var(--mock)", true);
-    s += `<text x="${x + bw / 2}" y="${H - 6}" font-size="11" fill="var(--text-secondary)" text-anchor="middle">${mo.m}</text></g>`;
-  });
-  s += `<line x1="${L}" x2="${L + pw}" y1="${T + ph}" y2="${T + ph}" stroke="var(--axis)"/></svg>`;
+  s += `<line x1="${L}" x2="${L + pw}" y1="${T + ph}" y2="${T + ph}" stroke="var(--axis)"/>`;
+  months.forEach((mo, i) => { s += `<text x="${x(i)}" y="${H - 6}" font-size="11" fill="var(--text-secondary)" text-anchor="middle">${mo.m}</text>`; });
+  s += `<polyline points="${vals.map((v, i) => `${x(i)},${y(v)}`).join(" ")}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  vals.forEach((v, i) => { s += `<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="${color}" stroke="var(--surface-1)" stroke-width="2"/>`; });
+  const bi = vals.indexOf(max);
+  s += `<text x="${x(bi)}" y="${y(max) - 8}" font-size="11" fill="var(--text-primary)" text-anchor="middle">${usd0(max)}</text>`;
+  s += `<line class="xh" x1="0" x2="0" y1="${T}" y2="${T + ph}" stroke="var(--axis)" stroke-dasharray="3 3" visibility="hidden"/>`;
+  months.forEach((mo, i) => { s += `<rect data-m="${i}" x="${L + pw * i / 12}" y="${T}" width="${pw / 12}" height="${ph + B}" fill="transparent"/>`; });
+  s += `</svg>`;
   el.innerHTML = s;
-  el.querySelectorAll("[data-m]").forEach(g => {
-    const mo = months[+g.dataset.m];
-    const html = () => `<strong>${mo.m}월</strong> · 세후 ${both(mo.now + mo.mock)}` +
-      (mo.items.length ? "<br>" + mo.items.sort((a, b) => (b.now + b.mock) - (a.now + a.mock)).map(it => `${esc(it.t)} ${usd(it.now)}${it.mock ? ` <span style="color:var(--mock)">+ 모의 ${usd(it.mock)}</span>` : ""}`).join("<br>") : "<br>배당 없음");
-    g.addEventListener("mouseenter", e => showTip(e, html()));
-    g.addEventListener("mousemove", moveTip);
-    g.addEventListener("mouseleave", hideTip);
+  const xh = el.querySelector(".xh");
+  el.querySelectorAll("[data-m]").forEach(r => {
+    const i = +r.dataset.m, mo = months[i];
+    const items = mo.items.filter(it => it[key] > 0).sort((a, b) => b[key] - a[key]);
+    const html = () => `<strong>${mo.m}월 ${name} 배당</strong> · 세후 ${both(mo[key])}` +
+      (items.length ? "<br>" + items.map(it => `${esc(it.t)} ${usd(it[key])}`).join("<br>") : "<br>배당 없음");
+    r.addEventListener("mouseenter", e => { xh.setAttribute("x1", x(i)); xh.setAttribute("x2", x(i)); xh.setAttribute("visibility", "visible"); showTip(e, html()); });
+    r.addEventListener("mousemove", moveTip);
+    r.addEventListener("mouseleave", () => { xh.setAttribute("visibility", "hidden"); hideTip(); });
   });
 }
+function divNote(ms, key) {
+  const sum = ms.reduce((a, x) => a + x[key], 0);
+  if (!(sum > 0)) return "";
+  const empty = ms.filter(x => x[key] <= 0).map(x => x.m + "월"), best = ms.reduce((a, b) => b[key] > a[key] ? b : a);
+  return `1년 합계 ${both(sum)} · 가장 많은 달 ${best.m}월 ${usd(best[key])}${empty.length ? ` · 배당 없는 달 ${empty.join(", ")}` : " · 빈 달 없음"}`;
+}
 function renderDivCal() {
-  const cal = divCalendar(state.rows), ms = cal.months, sum = ms.reduce((a, x) => a + x.now + x.mock, 0);
-  chartDivCal($("chartDivCal"), cal);
-  const empty = ms.filter(x => x.now + x.mock <= 0).map(x => x.m + "월"), best = ms.reduce((a, b) => (b.now + b.mock) > (a.now + a.mock) ? b : a);
-  $("divCalNote").innerHTML = sum > 0
-    ? `1년 합계 ${both(sum)} · 가장 많은 달 ${best.m}월 ${usd(best.now + best.mock)}${empty.length ? ` · 배당 없는 달 ${empty.join(", ")}` : " · 빈 달 없음"}` +
-      (cal.noMonth.length ? `<br>지급 월 정보가 없어 빠진 종목: ${cal.noMonth.map(esc).join(", ")}` : "")
-    : "";
+  const cal = divCalendar(state.rows), ms = cal.months;
+  chartDivLine($("chartDivNow"), cal, "now", "var(--bar)", "현재");
+  chartDivLine($("chartDivMock"), cal, "mock", "var(--mock)", "모의");
+  const miss = cal.noMonth.length ? `<br>지급 월 정보가 없어 빠진 종목: ${cal.noMonth.map(esc).join(", ")}` : "";
+  $("divNoteNow").innerHTML = divNote(ms, "now") + miss;
+  $("divNoteMock").innerHTML = divNote(ms, "mock");
   $("divCalRows").innerHTML = ms.map(x => `<tr><td class="l">${x.m}월</td><td>${x.now ? usd(x.now) : "−"}</td><td>${x.mock ? usd(x.mock) : "−"}</td><td>${x.now + x.mock ? cell2(x.now + x.mock) : "−"}</td><td class="l muted">${x.items.map(i => esc(i.t)).join(", ")}</td></tr>`).join("");
 }
 
