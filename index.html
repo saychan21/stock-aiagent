@@ -66,6 +66,8 @@
   .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 6px; }
   .legend i.line { width: 3px; height: 14px; border-radius: 1px; }
   svg text { font-family: inherit; }
+  a.tk { color: inherit; fill: inherit; text-decoration: none; cursor: pointer; }
+  a.tk:hover, a.tk:focus-visible { color: var(--accent); fill: var(--accent); text-decoration: underline; }
   .tip { position: fixed; pointer-events: none; background: var(--surface-1); color: var(--text-primary);
     border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12px; line-height: 1.5;
     box-shadow: 0 4px 16px rgba(0,0,0,0.15); z-index: 10; white-space: nowrap; }
@@ -532,7 +534,7 @@ async function flush() {
 addEventListener("beforeunload", e => { if (dirty || saving) { e.preventDefault(); e.returnValue = ""; } });
 function markEdited() { state.source = "웹페이지에서 수정"; }
 async function loadAll() {
-  const [h, m, b, hi, tm, rp, ck] = await Promise.all([ghGetJson("data/holdings.json"), ghGetJson("data/market_data.json"), ghGetJson("data/briefing.json"), ghGetJson("data/history.json"), ghGetJson("data/team.json"), ghGetJson("data/reports.json"), ghGetJson("data/checkup.json")]);
+  const [h, m, b, hi, tm, rp, ck, lk] = await Promise.all([ghGetJson("data/holdings.json"), ghGetJson("data/market_data.json"), ghGetJson("data/briefing.json"), ghGetJson("data/history.json"), ghGetJson("data/team.json"), ghGetJson("data/reports.json"), ghGetJson("data/checkup.json"), ghGetJson("data/links.json").catch(() => null)]);
   window.HISTORY = hi && Array.isArray(hi.data.rows) ? hi.data.rows : [];
   state = h ? { ...EMPTY(), ...h.data } : EMPTY(); holdSha = h ? h.sha : null;
   window.MARKET = m ? m.data : null;
@@ -540,6 +542,7 @@ async function loadAll() {
   window.TEAM = tm ? tm.data : null;
   window.REPORTS = rp ? rp.data : null;
   window.CHECKUP = ck ? ck.data : null;
+  window.LINKS = lk && lk.data.investing || null;
   if (!h) state.source = "보유 데이터 없음 — ‘보유 주식’ 탭에서 추가하거나 CSV를 가져오세요";
 }
 function showLogin(msg) {
@@ -562,7 +565,7 @@ $("ghToken").addEventListener("keydown", e => { if (e.key === "Enter") $("ghLogi
 $("logout").addEventListener("click", () => {
   if ((dirty || saving) && !confirm("아직 저장 안 된 수정이 있어요. 그래도 로그아웃할까요?")) return;
   try { sessionStorage.removeItem(CFG_KEY); localStorage.removeItem(CFG_KEY); } catch (e) {}
-  gh = null; state = EMPTY(); window.MARKET = null; window.BRIEFING = null; window.HISTORY = []; window.TEAM = null; window.REPORTS = null; window.CHECKUP = null; showLogin("로그아웃했어요. 이 기기에 저장된 키를 지웠어요.");
+  gh = null; state = EMPTY(); window.MARKET = null; window.BRIEFING = null; window.HISTORY = []; window.TEAM = null; window.REPORTS = null; window.CHECKUP = null; window.LINKS = null; showLogin("로그아웃했어요. 이 기기에 저장된 키를 지웠어요.");
 });
 
 // ───────── 자동 값 (market_data.js) ─────────
@@ -699,6 +702,14 @@ function dividends(rows) {
   return { list, now, mock, mockCost, noPrice };
 }
 
+// ───────── 티커 → 인베스팅닷컴 (새 창) ─────────
+// 주소가 티커와 규칙이 달라 비공개 data/links.json에 적어 둔다. 없는 티커는 검색 페이지로 보낸다.
+function invUrl(t) {
+  const k = String(t).toUpperCase(), p = window.LINKS && Object.hasOwn(window.LINKS, k) ? window.LINKS[k] : "";
+  return "https://kr.investing.com/" + (/^(equities|etfs)\/[a-z0-9-]+$/.test(p) ? p : "search/?q=" + encodeURIComponent(k));
+}
+const tkA = t => `<a class="tk" href="${invUrl(t)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(t)} 인베스팅닷컴에서 보기 (새 창)">${esc(t)}</a>`;
+
 // ───────── 툴팁 ─────────
 const tip = $("tip");
 function showTip(e, html) { tip.innerHTML = html; tip.hidden = false; moveTip(e); }
@@ -743,7 +754,7 @@ function chartValue(el, agg) {
     const y = top + i * ROW_H + (ROW_H - BAR_H) / 2, w = Math.max(x(g.value) - LABEL_W, 1);
     s += `<g data-i="${i}">`;
     s += `<rect x="0" y="${top + i * ROW_H}" width="${W}" height="${ROW_H}" fill="transparent"/>`;
-    s += `<text x="${LABEL_W - 8}" y="${y + BAR_H / 2 + 4}" font-size="12" font-weight="600" fill="var(--text-primary)" text-anchor="end">${esc(g.ticker)}</text>`;
+    s += `<text x="${LABEL_W - 8}" y="${y + BAR_H / 2 + 4}" font-size="12" font-weight="600" fill="var(--text-primary)" text-anchor="end">${tkA(g.ticker)}</text>`;
     s += `<path d="M${LABEL_W},${y} h${Math.max(w - 4, 0)} a4,4 0 0 1 4,4 v${BAR_H - 8} a4,4 0 0 1 -4,4 h${-Math.max(w - 4, 0)} z" fill="var(--bar)"/>`;
     const cx = x(g.cost);
     s += `<line x1="${cx}" y1="${y - 4}" x2="${cx}" y2="${y + BAR_H + 4}" stroke="var(--cost)" stroke-width="2"/>`;
@@ -775,7 +786,7 @@ function chartReturn(el, agg) {
     const y = top + i * ROW_H + (ROW_H - BAR_H) / 2, xv = x(g.ret), w = Math.abs(xv - zx), r = Math.min(4, w);
     s += `<g data-i="${agg.list.indexOf(g)}">`;
     s += `<rect x="0" y="${top + i * ROW_H}" width="${W}" height="${ROW_H}" fill="transparent"/>`;
-    s += `<text x="${LABEL_W - 8}" y="${y + BAR_H / 2 + 4}" font-size="12" font-weight="600" fill="var(--text-primary)" text-anchor="end">${esc(g.ticker)}</text>`;
+    s += `<text x="${LABEL_W - 8}" y="${y + BAR_H / 2 + 4}" font-size="12" font-weight="600" fill="var(--text-primary)" text-anchor="end">${tkA(g.ticker)}</text>`;
     if (g.ret >= 0) {
       s += `<path d="M${zx},${y} h${Math.max(w - r, 0)} a${r},${r} 0 0 1 ${r},${r} v${BAR_H - 2 * r} a${r},${r} 0 0 1 ${-r},${r} h${-Math.max(w - r, 0)} z" fill="var(--pos)"/>`;
       s += `<text x="${xv + 6}" y="${y + BAR_H / 2 + 4}" font-size="12" fill="var(--text-primary)">${pct(g.ret)}</text>`;
@@ -819,7 +830,7 @@ function renderDash() {
   chartReturn($("chartReturn"), agg);
   const ss = sortState.sum, sumList = agg.list.slice().sort((a, b) => cmpVal(a[ss.key], b[ss.key], ss.dir));
   markSort($("sumHead"), ss);
-  $("sumRows").innerHTML = sumList.map(g => `<tr><td class="l">${esc(g.ticker)}</td><td>${g.qty}</td><td>${usd(g.avg)}</td><td>${usd(g.price)}</td><td>${cell2(g.cost)}</td><td>${cell2(g.value)}</td><td class="${sign(g.pl)}">${cell2(g.pl)}</td><td class="${sign(g.ret)}">${pct(g.ret)}</td><td class="${g.day === null ? "" : sign(g.day)}">${g.day === null ? "−" : cell2(g.day) + `<small>${pct(g.dayPct)}</small>`}</td><td>${g.weight.toFixed(2)}%</td></tr>`).join("");
+  $("sumRows").innerHTML = sumList.map(g => `<tr><td class="l">${tkA(g.ticker)}</td><td>${g.qty}</td><td>${usd(g.avg)}</td><td>${usd(g.price)}</td><td>${cell2(g.cost)}</td><td>${cell2(g.value)}</td><td class="${sign(g.pl)}">${cell2(g.pl)}</td><td class="${sign(g.ret)}">${pct(g.ret)}</td><td class="${g.day === null ? "" : sign(g.day)}">${g.day === null ? "−" : cell2(g.day) + `<small>${pct(g.dayPct)}</small>`}</td><td>${g.weight.toFixed(2)}%</td></tr>`).join("");
   $("sumTotal").innerHTML = `<tr><td class="l">합계</td><td></td><td></td><td></td><td>${cell2(agg.totCost)}</td><td>${cell2(agg.totValue)}</td><td class="${sign(agg.totPl)}">${cell2(agg.totPl)}</td><td class="${sign(agg.totRet)}">${pct(agg.totRet)}</td><td class="${agg.totDay === null ? "" : sign(agg.totDay)}">${agg.totDay === null ? "−" : cell2(agg.totDay)}</td><td>100%</td></tr>`;
 
   // 배당 패널
@@ -830,7 +841,7 @@ function renderDash() {
     `<div class="tile" style="grid-column:1/-1"><div class="label">모의 매수 필요금액</div><div class="value">${usd(dv.mockCost)}</div><div class="krw">(${krw(dv.mockCost)})</div><div class="note">모의 수량 × 현재가${dv.noPrice.length ? ` · 현재가 없어 빠짐: ${dv.noPrice.map(esc).join(", ")}` : ""}</div></div>`;
   $("divSum").innerHTML = tile("연 배당", dv.now + dv.mock, "", "") + tile("월 평균", (dv.now + dv.mock) / 12, "", "");
   const mx = Math.max(...dv.list.map(g => g.now + g.mock), 0.01);
-  $("divRows").innerHTML = dv.list.map(g => `<tr><td class="l">${esc(g.ticker)}<div class="divbar">${g.now > 0 ? `<span style="width:${g.now / mx * 100}%;background:var(--bar)"></span>` : ""}${g.mock > 0 ? `<span style="width:${g.mock / mx * 100}%;background:var(--mock)"></span>` : ""}</div></td><td>${g.now ? cell2(g.now) : "−"}</td><td>${g.mock ? cell2(g.mock) : "−"}</td></tr>`).join("")
+  $("divRows").innerHTML = dv.list.map(g => `<tr><td class="l">${tkA(g.ticker)}<div class="divbar">${g.now > 0 ? `<span style="width:${g.now / mx * 100}%;background:var(--bar)"></span>` : ""}${g.mock > 0 ? `<span style="width:${g.mock / mx * 100}%;background:var(--mock)"></span>` : ""}</div></td><td>${g.now ? cell2(g.now) : "−"}</td><td>${g.mock ? cell2(g.mock) : "−"}</td></tr>`).join("")
     || `<tr><td colspan="3" class="l muted">배당 정보가 있는 종목이 없어요.</td></tr>`;
   renderDivCal();
   $("divTotal").innerHTML = `<tr><td class="l">합계</td><td>${cell2(dv.now)}</td><td>${cell2(dv.mock)}</td></tr>`;
@@ -1360,14 +1371,14 @@ function renderDesk() {
   const chip = s => `<span class="sig sig-${s.k}" title="${esc(s.tip)}">${esc(s.label)}</span>`;
   const c = v => v === null || v === undefined ? "" : v > 0 ? "pos" : v < 0 ? "neg" : "";
   $("deskRows").innerHTML = rows.map(g => `<tr>
-    <td class="l"><b>${esc(g.ticker)}</b></td><td>${g.weight.toFixed(1)}%</td><td class="${c(g.ret)}">${pct(g.ret)}</td>
+    <td class="l"><b>${tkA(g.ticker)}</b></td><td>${g.weight.toFixed(1)}%</td><td class="${c(g.ret)}">${pct(g.ret)}</td>
     <td class="ext ${c(g.st && g.st.r1m)}">${sp(g.st && g.st.r1m)}</td><td class="${c(g.st && g.st.r1y)}">${sp(g.st && g.st.r1y)}</td>
     <td>${sp(g.st && g.st.fromHigh)}</td><td class="ext">${g.below200 === null ? "−" : g.below200 ? "아래" : "위"}</td>
     <td class="ext">${g.st ? g.st.vol.toFixed(0) + "%" : "−"}</td><td class="ext">${sp(g.st && g.st.mdd)}</td>
     <td class="ext">${g.nextEx ? `${esc(g.nextEx.date)}<small>${g.nextEx.days}일 뒤 · 예상</small>` : "−"}</td>
     <td class="l">${g.sigs.length ? g.sigs.map(chip).join(" ") : '<span class="muted">없음</span>'}${C && C.notes && C.notes[g.ticker] ? `<small style="text-align:left">${esc(C.notes[g.ticker])}</small>` : ""}</td></tr>`).join("")
     || `<tr><td class="l" colspan="11">보유 종목이 없어요.</td></tr>`;
-  $("deskWatch").innerHTML = watch.map(g => `<tr><td class="l"><b>${esc(g.ticker)}</b></td><td>${g.price ? usd(g.price) : "−"}</td>
+  $("deskWatch").innerHTML = watch.map(g => `<tr><td class="l"><b>${tkA(g.ticker)}</b></td><td>${g.price ? usd(g.price) : "−"}</td>
     <td class="${c(g.st && g.st.r1m)}">${sp(g.st && g.st.r1m)}</td><td class="${c(g.st && g.st.r1y)}">${sp(g.st && g.st.r1y)}</td><td>${sp(g.st && g.st.fromHigh)}</td>
     <td>${g.st ? g.st.vol.toFixed(0) + "%" : "−"}</td><td>${g.nextEx ? `${esc(g.nextEx.date)}<small>예상</small>` : "−"}</td>
     <td class="l">${C && C.notes && C.notes[g.ticker] ? esc(C.notes[g.ticker]) : ""}</td></tr>`).join("") || `<tr><td class="l" colspan="8">관심 종목이 없어요.</td></tr>`;
