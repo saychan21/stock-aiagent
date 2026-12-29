@@ -301,7 +301,8 @@
     </section>
     <section>
       <h2>종목별 수익률</h2>
-      <div class="legend"><span><i style="background:var(--pos)"></i>이익 (+)</span><span><i style="background:var(--neg)"></i>손실 (−)</span></div>
+      <div class="legend"><span><i style="background:var(--pos)"></i>이익 (+)</span><span><i style="background:var(--neg)"></i>손실 (−)</span><span><i class="line" style="background:var(--cost)"></i>52주 평균 가격일 때의 내 수익률</span></div>
+      <p class="desc" style="margin:0 0 8px">막대 끝이 세로선보다 왼쪽이면 지금 가격이 1년 평균보다 싸고, 오른쪽이면 비싸요. ▼▲ 숫자는 지금 가격이 52주 평균보다 얼마나 낮은지·높은지예요.</p>
       <div id="chartReturn"></div>
       <details id="valDetails">
         <summary>종목별 평가금액·비중 그래프 보기</summary>
@@ -312,7 +313,7 @@
         <summary>표로 보기</summary>
         <div style="overflow-x:auto">
         <table>
-          <thead id="sumHead"><tr><th class="l"><button class="sortbtn" data-sort="ticker">티커</button></th><th><button class="sortbtn" data-sort="qty">수량</button></th><th><button class="sortbtn" data-sort="avg">평단</button></th><th><button class="sortbtn" data-sort="price">현재가</button></th><th><button class="sortbtn" data-sort="cost">매수금액</button></th><th><button class="sortbtn" data-sort="value">평가금액</button></th><th><button class="sortbtn" data-sort="pl">손익</button></th><th><button class="sortbtn" data-sort="ret">수익률</button></th><th><button class="sortbtn" data-sort="day">오늘</button></th><th><button class="sortbtn" data-sort="weight">비중</button></th></tr></thead>
+          <thead id="sumHead"><tr><th class="l"><button class="sortbtn" data-sort="ticker">티커</button></th><th><button class="sortbtn" data-sort="qty">수량</button></th><th><button class="sortbtn" data-sort="avg">평단</button></th><th><button class="sortbtn" data-sort="price">현재가</button></th><th><button class="sortbtn" data-sort="cost">매수금액</button></th><th><button class="sortbtn" data-sort="value">평가금액</button></th><th><button class="sortbtn" data-sort="pl">손익</button></th><th><button class="sortbtn" data-sort="ret">수익률</button></th><th><button class="sortbtn" data-sort="avg52">52주 평균</button></th><th><button class="sortbtn" data-sort="vs52">평균 대비</button></th><th><button class="sortbtn" data-sort="day">오늘</button></th><th><button class="sortbtn" data-sort="weight">비중</button></th></tr></thead>
           <tbody id="sumRows"></tbody>
           <tfoot id="sumTotal"></tfoot>
         </table>
@@ -702,6 +703,9 @@ function aggregate(rows) {
   const totValue = list.reduce((s, g) => s + g.value, 0);
   list.forEach(g => {
     g.avg = g.cost / g.qty; g.pl = g.value - g.cost; g.ret = g.pl / g.cost * 100; g.weight = totValue ? g.value / totValue * 100 : 0;
+    // 52주 평균: 자동 시세의 최근 1년 일봉 종가 평균. avgRet = 주가가 그 평균일 때의 내 수익률
+    const q52 = M() && M().quotes[g.ticker], a52 = q52 && q52.stats && q52.stats.avg52;
+    g.avg52 = a52 > 0 ? a52 : null; g.vs52 = g.avg52 ? (g.price / g.avg52 - 1) * 100 : null; g.avgRet = g.avg52 ? (g.avg52 / g.avg - 1) * 100 : null;
     g.day = g.prevMissing ? null : g.value - g.prevValue; g.dayPct = g.day === null ? null : g.day / g.prevValue * 100;
   });
   list.sort((a, b) => b.value - a.value);
@@ -750,7 +754,7 @@ function moveTip(e) {
 function hideTip() { tip.hidden = true; }
 addEventListener("scroll", hideTip, { passive: true });
 function tipHtml(g) {
-  return `<strong>${esc(g.ticker)}</strong><br>평가금액 ${both(g.value)} · 비중 ${g.weight.toFixed(2)}%<br>매수금액 ${both(g.cost)}<br>손익 ${both(g.pl)} · 수익률 ${pct(g.ret)}<br>${g.day !== null ? `오늘 ${both(g.day)} (${pct(g.dayPct)})<br>` : ""}수량 ${g.qty} · 평단 ${usd(g.avg)} · 현재가 ${usd(g.price)}`;
+  return `<strong>${esc(g.ticker)}</strong><br>평가금액 ${both(g.value)} · 비중 ${g.weight.toFixed(2)}%<br>매수금액 ${both(g.cost)}<br>손익 ${both(g.pl)} · 수익률 ${pct(g.ret)}<br>${g.day !== null ? `오늘 ${both(g.day)} (${pct(g.dayPct)})<br>` : ""}수량 ${g.qty} · 평단 ${usd(g.avg)} · 현재가 ${usd(g.price)}${g.avg52 ? `<br>52주 평균 ${usd(g.avg52)} · 지금은 평균보다 ${pct(g.vs52)}` : ""}`;
 }
 function bindTips(container, list) {
   container.querySelectorAll("[data-i]").forEach(el => {
@@ -797,36 +801,43 @@ function chartValue(el, agg) {
 function chartReturn(el, agg) {
   const list = [...agg.list].sort((a, b) => b.ret - a.ret);
   if (!list.length) { el.innerHTML = ""; return; }
-  const W = Math.max(el.clientWidth, 260), RIGHT = 70, LEFTPAD = 70, top = 18;
-  const H = top + list.length * ROW_H + 6;
-  const m = niceMax(Math.max(...list.map(g => Math.abs(g.ret)), 1));
-  const minV = Math.min(...list.map(g => g.ret)) < 0 ? -m : 0, maxV = Math.max(...list.map(g => g.ret)) > 0 ? m : 0;
+  // 넓으면 오른쪽 칸에, 좁으면(휴대폰) 티커 아래에 '52주 평균 대비'를 적는다
+  const W = Math.max(el.clientWidth, 260), narrow = W < 480, RIGHT = narrow ? 56 : 172, LEFTPAD = narrow ? 54 : 70, top = 18, RH = narrow ? 40 : ROW_H;
+  const H = top + list.length * RH + 6;
+  const vals = list.flatMap(g => g.avgRet === null ? [g.ret] : [g.ret, g.avgRet]), lo = Math.min(0, ...vals), hi = Math.max(0, ...vals);
+  const step = niceMax(Math.max(hi - lo, 1) / 7), minV = Math.floor(lo / step) * step, maxV = Math.ceil(hi / step) * step;
   const plotL = LABEL_W + (minV < 0 ? LEFTPAD : 0), plotR = W - RIGHT;
   const x = v => plotL + (v - minV) / ((maxV - minV) || 1) * (plotR - plotL);
   const zx = x(0);
-  let s = `<svg width="${W}" height="${H}" role="img" aria-label="종목별 수익률 막대 그래프">`;
-  const ticks = minV < 0 && maxV > 0 ? [minV, minV / 2, 0, maxV / 2, maxV] : minV < 0 ? [minV, minV / 2, 0] : [0, maxV / 2, maxV];
-  const tight = (plotR - plotL) / (ticks.length - 1) < 48; // 좁으면 중간 눈금 글자는 뺀다
-  ticks.forEach(v => {
-    s += `<line x1="${x(v)}" y1="${top - 4}" x2="${x(v)}" y2="${H - 6}" stroke="var(--grid)" stroke-width="1"/>`;
-    if (!tight || v === 0 || Math.abs(v) === m) s += `<text x="${x(v)}" y="${top - 8}" font-size="11" fill="var(--text-secondary)" text-anchor="middle">${v === 0 ? "0%" : pct(v).replace(".00", "")}</text>`;
-  });
+  let s = `<svg width="${W}" height="${H}" role="img" aria-label="종목별 수익률 막대 그래프. 세로선은 52주 평균 가격일 때의 수익률">`;
+  const n = Math.round((maxV - minV) / step), tight = (plotR - plotL) / n < 48; // 좁으면 양 끝과 0%만 적는다
+  for (let i = 0; i <= n; i++) {
+    const k = Math.round(minV / step) + i, v = k * step, gx = x(v), end = i === 0 || i === n;
+    s += `<line x1="${gx}" y1="${top - 4}" x2="${gx}" y2="${H - 6}" stroke="var(--grid)" stroke-width="1"/>`;
+    if (k === 0 || (tight ? end && Math.abs(gx - zx) > 36 : true)) s += `<text x="${gx}" y="${top - 8}" font-size="11" fill="var(--text-secondary)" text-anchor="middle">${k === 0 ? "0%" : pct(v).replace(".00", "")}</text>`;
+  }
+  if (!narrow) s += `<text x="${W - 4}" y="${top - 8}" font-size="11" fill="var(--text-secondary)" text-anchor="end">52주 평균 대비</text>`;
+  const vsT = g => g.vs52 === null ? "−" : `<tspan fill="var(${g.vs52 < 0 ? "--neg" : "--pos"})">${g.vs52 < 0 ? "▼" : "▲"}</tspan> ${Math.abs(g.vs52).toFixed(1)}%`;
   list.forEach((g, i) => {
-    const y = top + i * ROW_H + (ROW_H - BAR_H) / 2, xv = x(g.ret), w = Math.abs(xv - zx), r = Math.min(4, w);
+    const y = top + i * RH + (RH - BAR_H) / 2, ty = y + BAR_H / 2 + 4, xv = x(g.ret), w = Math.abs(xv - zx), r = Math.min(4, w);
+    const ax = g.avgRet === null ? null : x(g.avgRet), neg = g.ret < 0;
     s += `<g data-i="${agg.list.indexOf(g)}">`;
-    s += `<rect x="0" y="${top + i * ROW_H}" width="${W}" height="${ROW_H}" fill="transparent"/>`;
-    s += `<text x="${LABEL_W - 8}" y="${y + BAR_H / 2 + 4}" font-size="12" font-weight="600" fill="var(--text-primary)" text-anchor="end">${tkA(g.ticker)}</text>`;
-    if (g.ret >= 0) {
-      s += `<path d="M${zx},${y} h${Math.max(w - r, 0)} a${r},${r} 0 0 1 ${r},${r} v${BAR_H - 2 * r} a${r},${r} 0 0 1 ${-r},${r} h${-Math.max(w - r, 0)} z" fill="var(--pos)"/>`;
-      s += `<text x="${xv + 6}" y="${y + BAR_H / 2 + 4}" font-size="12" fill="var(--text-primary)">${pct(g.ret)}</text>`;
-    } else {
-      s += `<path d="M${zx},${y} h${-Math.max(w - r, 0)} a${r},${r} 0 0 0 ${-r},${r} v${BAR_H - 2 * r} a${r},${r} 0 0 0 ${r},${r} h${Math.max(w - r, 0)} z" fill="var(--neg)"/>`;
-      s += `<text x="${xv - 6}" y="${y + BAR_H / 2 + 4}" font-size="12" fill="var(--text-primary)" text-anchor="end">${pct(g.ret)}</text>`;
-    }
+    s += `<rect x="0" y="${top + i * RH}" width="${W}" height="${RH}" fill="transparent"/>`;
+    s += `<text x="${LABEL_W - 8}" y="${narrow ? ty - 6 : ty}" font-size="12" font-weight="600" fill="var(--text-primary)" text-anchor="end">${tkA(g.ticker)}</text>`;
+    s += narrow ? `<text x="${LABEL_W - 8}" y="${ty + 9}" font-size="11" fill="var(--text-secondary)" text-anchor="end">${vsT(g)}</text>`
+      : `<text x="${W - 4}" y="${ty}" font-size="12" fill="var(--text-primary)" text-anchor="end">${vsT(g)}</text>`;
+    s += neg ? `<path d="M${zx},${y} h${-Math.max(w - r, 0)} a${r},${r} 0 0 0 ${-r},${r} v${BAR_H - 2 * r} a${r},${r} 0 0 0 ${r},${r} h${Math.max(w - r, 0)} z" fill="var(--neg)"/>`
+      : `<path d="M${zx},${y} h${Math.max(w - r, 0)} a${r},${r} 0 0 1 ${r},${r} v${BAR_H - 2 * r} a${r},${r} 0 0 1 ${-r},${r} h${-Math.max(w - r, 0)} z" fill="var(--pos)"/>`;
+    // 수익률 글자: 막대 끝 옆. 세로선과 겹치면 막대 안(자리가 있을 때)이나 세로선 바깥으로 옮긴다
+    const d = neg ? -1 : 1, gap = ax === null ? -1 : (ax - xv) * d, inside = gap > 8 && gap < 62 && w >= 54, tx = inside ? xv - d * 4 : (gap > -4 && gap < 62 ? xv + d * Math.max(gap, 0) : xv) + d * 6;
+    s += `<text x="${tx}" y="${ty}" font-size="${inside ? 11 : 12}" fill="${inside ? "#fff" : "var(--text-primary)"}" text-anchor="${neg !== inside ? "end" : "start"}">${pct(g.ret)}</text>`;
+    g._ax = ax; g._y = y;
     s += `</g>`;
   });
-  s += `<line x1="${zx}" y1="${top - 4}" x2="${zx}" y2="${H - 6}" stroke="var(--axis)" stroke-width="1.5"/></svg>`;
-  el.innerHTML = s; bindTips(el, agg.list);
+  s += `<line x1="${zx}" y1="${top - 4}" x2="${zx}" y2="${H - 6}" stroke="var(--axis)" stroke-width="1.5"/>`;
+  // 세로선은 맨 위에: 막대 위에서도 보이게 바탕색 테두리를 두른다
+  list.forEach(g => { if (g._ax !== null) s += `<rect x="${g._ax - 2.5}" y="${g._y - 5}" width="5" height="${BAR_H + 10}" rx="2" fill="var(--surface-1)" pointer-events="none"/><rect x="${g._ax - 1.25}" y="${g._y - 4}" width="2.5" height="${BAR_H + 8}" fill="var(--cost)" pointer-events="none"/>`; });
+  el.innerHTML = s + `</svg>`; bindTips(el, agg.list);
 }
 
 // ───────── 대시보드 그리기 ─────────
@@ -859,8 +870,8 @@ function renderDash() {
   chartReturn($("chartReturn"), agg);
   const ss = sortState.sum, sumList = agg.list.slice().sort((a, b) => cmpVal(a[ss.key], b[ss.key], ss.dir));
   markSort($("sumHead"), ss);
-  $("sumRows").innerHTML = sumList.map(g => `<tr><td class="l">${tkA(g.ticker)}</td><td>${g.qty}</td><td>${usd(g.avg)}</td><td>${usd(g.price)}</td><td>${cell2(g.cost)}</td><td>${cell2(g.value)}</td><td class="${sign(g.pl)}">${cell2(g.pl)}</td><td class="${sign(g.ret)}">${pct(g.ret)}</td><td class="${g.day === null ? "" : sign(g.day)}">${g.day === null ? "−" : cell2(g.day) + `<small>${pct(g.dayPct)}</small>`}</td><td>${g.weight.toFixed(2)}%</td></tr>`).join("");
-  $("sumTotal").innerHTML = `<tr><td class="l">합계</td><td></td><td></td><td></td><td>${cell2(agg.totCost)}</td><td>${cell2(agg.totValue)}</td><td class="${sign(agg.totPl)}">${cell2(agg.totPl)}</td><td class="${sign(agg.totRet)}">${pct(agg.totRet)}</td><td class="${agg.totDay === null ? "" : sign(agg.totDay)}">${agg.totDay === null ? "−" : cell2(agg.totDay)}</td><td>100%</td></tr>`;
+  $("sumRows").innerHTML = sumList.map(g => `<tr><td class="l">${tkA(g.ticker)}</td><td>${g.qty}</td><td>${usd(g.avg)}</td><td>${usd(g.price)}</td><td>${cell2(g.cost)}</td><td>${cell2(g.value)}</td><td class="${sign(g.pl)}">${cell2(g.pl)}</td><td class="${sign(g.ret)}">${pct(g.ret)}</td><td>${g.avg52 ? usd(g.avg52) : "−"}</td><td class="${g.vs52 === null ? "" : sign(g.vs52)}">${g.vs52 === null ? "−" : pct(g.vs52)}</td><td class="${g.day === null ? "" : sign(g.day)}">${g.day === null ? "−" : cell2(g.day) + `<small>${pct(g.dayPct)}</small>`}</td><td>${g.weight.toFixed(2)}%</td></tr>`).join("");
+  $("sumTotal").innerHTML = `<tr><td class="l">합계</td><td></td><td></td><td></td><td>${cell2(agg.totCost)}</td><td>${cell2(agg.totValue)}</td><td class="${sign(agg.totPl)}">${cell2(agg.totPl)}</td><td class="${sign(agg.totRet)}">${pct(agg.totRet)}</td><td></td><td></td><td class="${agg.totDay === null ? "" : sign(agg.totDay)}">${agg.totDay === null ? "−" : cell2(agg.totDay)}</td><td>100%</td></tr>`;
 
   // 배당 패널
   const yieldNow = agg.totValue ? dv.now / agg.totValue * 100 : 0;
