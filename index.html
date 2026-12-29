@@ -45,7 +45,7 @@
   main { padding: 16px 24px 32px; }
   [hidden] { display: none !important; }
   .layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
-  .col { display: grid; gap: 16px; min-width: 0; }
+  .col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
   aside.col { position: sticky; top: 12px; }
   @media (max-width: 1050px) { .layout { grid-template-columns: 1fr; } aside.col { position: static; } }
   .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
@@ -104,7 +104,7 @@
   .brcal li.mine { font-weight: 600; }
   .foot { font-size: 12px; margin: 10px 0 0; }
   .desk:not(.full) .ext { display: none; }
-  .tklist { position: fixed; z-index: 20; width: 440px; max-height: 360px; overflow-y: auto; overscroll-behavior: contain; background: var(--surface-1); border: 1px solid var(--border);
+  .tklist { position: fixed; z-index: 20; width: min(440px, calc(100vw - 8px)); max-height: 360px; overflow-y: auto; overscroll-behavior: contain; background: var(--surface-1); border: 1px solid var(--border);
     border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.18); font-size: 13px; }
   .tkitem { display: grid; grid-template-columns: 64px 1fr auto; gap: 8px; padding: 6px 10px; cursor: pointer; align-items: baseline; }
   .tkitem span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tkitem em { font-style: normal; color: var(--text-secondary); font-size: 11px; }
@@ -177,7 +177,7 @@
   .dname { font-weight: 600; font-size: 14px; } .dwho { font-size: 12px; margin-top: 3px; font-weight: 600; color: var(--text-primary); }
   .dept.o-none .dwho { color: var(--text-secondary); font-weight: 400; }
   .dwhat { font-size: 12px; color: var(--text-secondary); margin-top: 4px; line-height: 1.45; }
-  .staffgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+  .staffgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 12px; }
   .staff { border: 1px solid var(--border); border-top: 4px solid var(--oc); border-radius: 10px; padding: 12px 14px; }
   .staff.o-auto { border-top-style: dashed; }
   .staff .shead { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
@@ -211,6 +211,31 @@
   .settings input.autofx { background: var(--grid); color: var(--text-secondary); border-style: dashed; cursor: not-allowed; }
   .linkbtn { appearance: none; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; padding: 0; text-decoration: underline; }
   footer { color: var(--text-secondary); font-size: 12px; padding: 0 24px 24px; }
+  /* 휴대폰 화면 */
+  @media (max-width: 640px) {
+    header { padding: 14px 12px 0; } main { padding: 12px 12px 24px; } footer { padding: 0 12px 24px; }
+    section { padding: 14px 12px !important; }
+    h1 { font-size: 19px; }
+    .tabs { gap: 0; margin-top: 10px; }
+    .tab { flex: 1 1 0; padding: 11px 0; font-size: 13px; white-space: nowrap; letter-spacing: -0.03em; }
+    .headline { font-size: 15px; }
+    .tiles.kpi, #teamTiles { grid-template-columns: 1fr 1fr; gap: 8px; }
+    .tiles.kpi .tile, #teamTiles .tile { padding: 10px 12px; }
+    .tiles.kpi .value, #teamTiles .value { font-size: 18px; }
+    .tiles.sig6 { grid-template-columns: 1fr 1fr; }
+    .tip { white-space: normal; max-width: calc(100vw - 16px); }
+    /* 글자가 16px보다 작으면 아이폰이 입력할 때 화면을 확대한다 */
+    .edit input, .settings input, .search { font-size: 16px; }
+    .edit input { padding: 6px 4px; }
+    button.btn, label.btn { padding: 9px 12px; }
+    .del { padding: 8px 10px; }
+    /* 점검표: 메모를 숫자 아래 한 줄 전체로 내린다 */
+    #deskTable:not(.full) tr { display: grid; grid-template-columns: 1fr 1fr 1.3fr 1.2fr 1.3fr; border-bottom: 1px solid var(--grid); }
+    #deskTable:not(.full) :is(td, th) { border-bottom: 0; padding: 7px 2px; }
+    #deskTable:not(.full) td:last-child { grid-column: 1 / -1; padding-top: 0; }
+    #deskTable:not(.full) th:last-child { display: none; }
+  }
+  @media (max-width: 350px) { .tab { font-size: 11.5px; } }
 </style>
 </head>
 <body>
@@ -623,9 +648,11 @@ function tkShow(el) {
 // 입력칸 아래 공간이 모자라면 위로 펼치고, 화면 안에 다 들어오게 높이를 맞춘다
 function tkPlace() {
   if (!TK.box || TK.box.hidden || !TK.input) return;
-  const b = TK.input.getBoundingClientRect(), vh = window.innerHeight, vw = window.innerWidth;
+  // 휴대폰 자판이 가린 부분은 빼고 자리를 잡는다
+  const vv = window.visualViewport, vt = vv ? vv.offsetTop : 0, vh = vv ? vv.offsetTop + vv.height : window.innerHeight, vw = window.innerWidth;
+  const b = TK.input.getBoundingClientRect();
   if (b.bottom < 0 || b.top > vh) { tkHide(); return; }
-  const below = vh - b.bottom - 10, above = b.top - 10, want = Math.min(360, TK.box.scrollHeight + 2);
+  const below = vh - b.bottom - 10, above = b.top - vt - 10, want = Math.min(360, TK.box.scrollHeight + 2);
   const down = below >= Math.min(want, 220) || below >= above, room = Math.max(120, down ? below : above);
   TK.box.style.maxHeight = Math.min(360, room) + "px";
   const h = TK.box.offsetHeight, w = TK.box.offsetWidth;
@@ -718,9 +745,10 @@ function moveTip(e) {
   let x = e.clientX + pad, y = e.clientY + pad;
   if (x + w > innerWidth - 8) x = e.clientX - w - pad;
   if (y + h > innerHeight - 8) y = e.clientY - h - pad;
-  tip.style.left = x + "px"; tip.style.top = y + "px";
+  tip.style.left = Math.max(8, x) + "px"; tip.style.top = Math.max(8, y) + "px";
 }
 function hideTip() { tip.hidden = true; }
+addEventListener("scroll", hideTip, { passive: true });
 function tipHtml(g) {
   return `<strong>${esc(g.ticker)}</strong><br>평가금액 ${both(g.value)} · 비중 ${g.weight.toFixed(2)}%<br>매수금액 ${both(g.cost)}<br>손익 ${both(g.pl)} · 수익률 ${pct(g.ret)}<br>${g.day !== null ? `오늘 ${both(g.day)} (${pct(g.dayPct)})<br>` : ""}수량 ${g.qty} · 평단 ${usd(g.avg)} · 현재가 ${usd(g.price)}`;
 }
@@ -740,7 +768,7 @@ function niceMax(v) { if (v <= 0) return 1; const p = Math.pow(10, Math.floor(Ma
 function chartValue(el, agg) {
   const { list } = agg;
   if (!list.length) { el.innerHTML = `<p class="muted">보유 종목이 없어요. ‘보유 주식’ 탭에서 추가하거나 CSV를 가져오세요.</p>`; return; }
-  const W = Math.max(el.clientWidth, 320), RIGHT = 130, plotW = W - LABEL_W - RIGHT, top = 18;
+  const W = Math.max(el.clientWidth, 260), RIGHT = 130, plotW = W - LABEL_W - RIGHT, top = 18;
   const H = top + list.length * ROW_H + 6;
   const max = niceMax(Math.max(...list.map(g => Math.max(g.value, g.cost))));
   const x = v => LABEL_W + v / max * plotW;
@@ -748,7 +776,7 @@ function chartValue(el, agg) {
   for (let i = 0; i <= 4; i++) {
     const v = max * i / 4, gx = x(v);
     s += `<line x1="${gx}" y1="${top - 4}" x2="${gx}" y2="${H - 6}" stroke="var(--grid)" stroke-width="1"/>`;
-    s += `<text x="${gx}" y="${top - 8}" font-size="11" fill="var(--text-secondary)" text-anchor="${i === 0 ? "start" : i === 4 ? "end" : "middle"}">${usd0(v)}</text>`;
+    if (plotW >= 260 || i % 4 === 0) s += `<text x="${gx}" y="${top - 8}" font-size="11" fill="var(--text-secondary)" text-anchor="${i === 0 ? "start" : i === 4 ? "end" : "middle"}">${usd0(v)}</text>`;
   }
   list.forEach((g, i) => {
     const y = top + i * ROW_H + (ROW_H - BAR_H) / 2, w = Math.max(x(g.value) - LABEL_W, 1);
@@ -769,7 +797,7 @@ function chartValue(el, agg) {
 function chartReturn(el, agg) {
   const list = [...agg.list].sort((a, b) => b.ret - a.ret);
   if (!list.length) { el.innerHTML = ""; return; }
-  const W = Math.max(el.clientWidth, 320), RIGHT = 70, LEFTPAD = 70, top = 18;
+  const W = Math.max(el.clientWidth, 260), RIGHT = 70, LEFTPAD = 70, top = 18;
   const H = top + list.length * ROW_H + 6;
   const m = niceMax(Math.max(...list.map(g => Math.abs(g.ret)), 1));
   const minV = Math.min(...list.map(g => g.ret)) < 0 ? -m : 0, maxV = Math.max(...list.map(g => g.ret)) > 0 ? m : 0;
@@ -778,9 +806,10 @@ function chartReturn(el, agg) {
   const zx = x(0);
   let s = `<svg width="${W}" height="${H}" role="img" aria-label="종목별 수익률 막대 그래프">`;
   const ticks = minV < 0 && maxV > 0 ? [minV, minV / 2, 0, maxV / 2, maxV] : minV < 0 ? [minV, minV / 2, 0] : [0, maxV / 2, maxV];
+  const tight = (plotR - plotL) / (ticks.length - 1) < 48; // 좁으면 중간 눈금 글자는 뺀다
   ticks.forEach(v => {
     s += `<line x1="${x(v)}" y1="${top - 4}" x2="${x(v)}" y2="${H - 6}" stroke="var(--grid)" stroke-width="1"/>`;
-    s += `<text x="${x(v)}" y="${top - 8}" font-size="11" fill="var(--text-secondary)" text-anchor="middle">${v === 0 ? "0%" : pct(v).replace(".00", "")}</text>`;
+    if (!tight || v === 0 || Math.abs(v) === m) s += `<text x="${x(v)}" y="${top - 8}" font-size="11" fill="var(--text-secondary)" text-anchor="middle">${v === 0 ? "0%" : pct(v).replace(".00", "")}</text>`;
   });
   list.forEach((g, i) => {
     const y = top + i * ROW_H + (ROW_H - BAR_H) / 2, xv = x(g.ret), w = Math.abs(xv - zx), r = Math.min(4, w);
@@ -953,7 +982,7 @@ const krwAt = (n, rate) => has(rate) && rate > 0 ? (n < 0 ? "−₩" : "₩") + 
 function chartHistory(el) {
   const rows = (window.HISTORY || []).filter(r => has(r.value) && has(r.cost));
   if (!rows.length) { el.innerHTML = `<p class="muted">아직 기록이 없어요. 다음 시세 갱신부터 하루 한 줄씩 쌓여요.</p>`; return; }
-  const W = Math.max(el.clientWidth, 320), H = 220, L = 64, R = 104, T = 14, B = 26, pw = W - L - R, ph = H - T - B;
+  const W = Math.max(el.clientWidth, 260), H = 220, L = 64, R = 104, T = 14, B = 26, pw = W - L - R, ph = H - T - B;
   const vals = rows.flatMap(r => [r.value, r.cost]);
   let lo = Math.min(...vals), hi = Math.max(...vals);
   const pad = Math.max((hi - lo) * 0.15, hi * 0.02, 1); lo -= pad; hi += pad;
@@ -1034,7 +1063,7 @@ function chartDivLine(el, cal, key, color, name) {
     el.innerHTML = `<p class="muted">${key === "mock" ? "모의 수량을 넣은 배당 종목이 없어요." : M() && Object.values(M().quotes).some(q => q.divs) ? "배당을 주는 보유 종목이 없어요." : "배당 날짜가 아직 없어요. 다음 시세 갱신 뒤에 보여요."}</p>`;
     return;
   }
-  const W = Math.max(el.clientWidth, 280), H = 172, L = 44, R = 12, T = 18, B = 22, pw = W - L - R, ph = H - T - B;
+  const W = Math.max(el.clientWidth, 260), H = 172, L = 44, R = 12, T = 18, B = 22, pw = W - L - R, ph = H - T - B;
   const top = niceMax(max), x = i => L + pw * (i + 0.5) / 12, y = v => T + ph - v / top * ph;
   let s = `<svg width="${W}" height="${H}" role="img" aria-label="월별 ${name} 배당 선 그래프">`;
   for (let i = 0; i <= 2; i++) {
@@ -1075,7 +1104,7 @@ function renderDivCal() {
   const miss = cal.noMonth.length ? `<br>지급 월 정보가 없어 빠진 종목: ${cal.noMonth.map(esc).join(", ")}` : "";
   $("divNoteNow").innerHTML = divNote(ms, "now") + miss;
   $("divNoteMock").innerHTML = divNote(ms, "mock");
-  $("divCalRows").innerHTML = ms.map(x => `<tr><td class="l">${x.m}월</td><td>${x.now ? usd(x.now) : "−"}</td><td>${x.mock ? usd(x.mock) : "−"}</td><td>${x.now + x.mock ? cell2(x.now + x.mock) : "−"}</td><td class="l muted">${x.items.map(i => esc(i.t)).join(", ")}</td></tr>`).join("");
+  $("divCalRows").innerHTML = ms.map(x => `<tr><td class="l" style="white-space:nowrap">${x.m}월</td><td>${x.now ? usd(x.now) : "−"}</td><td>${x.mock ? usd(x.mock) : "−"}</td><td>${x.now + x.mock ? cell2(x.now + x.mock) : "−"}</td><td class="l muted">${x.items.map(i => esc(i.t)).join(", ")}</td></tr>`).join("");
 }
 
 // ───────── 새 티커 자동 조회 ─────────
@@ -1186,7 +1215,7 @@ $("editRows").addEventListener("keydown", e => {
   else if (e.key === "Tab") tkHide();
 });
 // 목록 자체를 스크롤할 때는 닫지 않고, 페이지·표가 스크롤되면 입력칸을 따라 자리만 옮긴다
-window.addEventListener("scroll", e => { if (TK.box && e.target !== TK.box) tkPlace(); }, true); window.addEventListener("resize", tkPlace);
+window.addEventListener("scroll", e => { if (TK.box && e.target !== TK.box) tkPlace(); }, true); window.addEventListener("resize", tkPlace); if (window.visualViewport) visualViewport.addEventListener("resize", tkPlace);
 $("editRows").addEventListener("change", e => {
   const el = e.target; if (!el.dataset.k || el.readOnly) return;
   const r = state.rows[+el.dataset.r];
@@ -1354,7 +1383,7 @@ function renderDesk() {
   $("deskTiles").innerHTML = SIG.map(s => { const n = cnt(s.k), names = rows.filter(g => g.sigs.some(x => x.k === s.k)).map(g => g.ticker);
     return `<div class="tile${n ? " on" : ""}" title="${esc(s.tip)}"><div class="label">${esc(s.label)}</div><div class="value">${n}<span style="font-size:13px;font-weight:400;color:var(--text-secondary)"> / ${rows.length}</span></div><div class="note">${n ? esc(names.join(" · ")) : "해당 없음"}</div></div>`; }).join("");
   // 비중 막대(100%)
-  const el = $("deskWeight"), w = Math.max(320, el.clientWidth || 600), H = 34;
+  const el = $("deskWeight"), w = Math.max(260, el.clientWidth || 600), H = 34;
   let x = 0, svg = `<svg width="${w}" height="${H + 22}" role="img" aria-label="종목 비중">`;
   rows.forEach(g => {
     const bw = w * g.weight / 100; if (bw <= 0) return;
@@ -1420,7 +1449,7 @@ function renderTeam() {
   $("orgLegend").innerHTML = Object.keys(T.owners).map(o => ownerChip(T, o)).join("") + `<span class="ochip"><b class="partial">일부</b>일부만 맡음</span>`;
 
   // 가로 막대: 부서별 건수(많은 순)
-  const el = $("chartTeam"), w = Math.max(320, el.clientWidth || 640);
+  const el = $("chartTeam"), w = Math.max(260, el.clientWidth || 640);
   const lab = 120, right = 110, rowH = 34, barH = 18, max = Math.max(1, ...ranked.map(s => W.byStaff[s.id] || 0));
   const x = v => (w - lab - right) * v / max;
   let svg = `<svg width="${w}" height="${ranked.length * rowH + 4}" role="img" aria-label="부서별 업무 건수">`;
@@ -1483,7 +1512,9 @@ function showTab(which) {
   if (which === "dash") { renderDash(); renderReports(); } else if (which === "data") renderEdit(); else if (which === "desk") renderDesk(); else renderTeam();
 }
 for (const t of ["dash", "data", "desk", "team"]) $("tab-" + t).addEventListener("click", () => showTab(t));
-addEventListener("resize", () => { if (!$("panel-dash").hidden) renderDash(); if (!$("panel-team").hidden) renderTeam(); if (!$("panel-desk").hidden) renderDesk(); });
+// 휴대폰은 주소창이 접힐 때마다 높이만 바뀌므로, 너비가 바뀔 때만 다시 그린다
+let lastW = innerWidth;
+addEventListener("resize", () => { if (innerWidth === lastW) return; lastW = innerWidth; if (!$("panel-dash").hidden) renderDash(); if (!$("panel-team").hidden) renderTeam(); if (!$("panel-desk").hidden) renderDesk(); });
 
 // 시험용으로 노출
 window.__dash = { aggregate, dividends, importSheetCSV, parseNum, rowStatus, get state() { return state; }, set state(v) { state = v; }, showTab, renderDash, renderEdit, renderTeam, renderDesk, nextExDiv, needsLookup, get lookupWant() { return lookupWant; } };
