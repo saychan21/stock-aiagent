@@ -192,6 +192,8 @@
   .pill { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 10px; white-space: nowrap; }
   .pill.hold { background: rgba(37,125,224,0.12); color: var(--accent); }
   .pill.watch { background: var(--grid); color: var(--text-secondary); }
+  button.wbtn { font: inherit; font-size: 13px; margin: 0 6px 6px 0; padding: 3px 11px; border: 1px solid transparent; cursor: pointer; }
+  button.wbtn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: transparent; }
   .pill.amb { background: var(--bad-bg); color: var(--bad-ink); }
   .report { font-size: 13px; border-radius: 8px; padding: 10px 12px; background: var(--warn-bg); color: var(--warn-ink); margin-bottom: 12px; }
   .report ul { margin: 4px 0 0; padding-left: 18px; }
@@ -362,6 +364,7 @@
     <details>
       <summary>관심 종목 · 리포트 · 데이터 상태</summary>
       <h3>관심 종목</h3>
+      <p class="desc" style="margin:0 0 8px">종목을 누르면 요약이 나와요. 요약은 브리핑을 요청할 때 새로 써요.</p>
       <div id="watchList" class="muted"></div>
       <div id="reportList"></div>
       <h3>데이터 상태</h3>
@@ -890,7 +893,8 @@ function renderDash() {
   renderBriefing();
 
   const watch = [...new Set(state.rows.filter(r => rowStatus(r) === "watch" && r.ticker).map(r => r.ticker.toUpperCase()))];
-  $("watchList").innerHTML = watch.length ? watch.map(t => `<span class="pill watch" style="font-size:13px;margin:0 6px 6px 0">${esc(t)}</span>`).join("") : "관심 종목이 없어요.";
+  $("watchList").innerHTML = watch.length ? watch.map(t => `<button type="button" class="pill watch wbtn" data-w="${esc(t)}">${esc(t)}</button>`).join("") : "관심 종목이 없어요.";
+  renderReports();
   const amb = state.rows.filter(r => rowStatus(r) === "amb").length;
   $("statusList").innerHTML = [
     `보유 데이터: ${esc(state.source)} (GitHub 비공개 저장소 data/holdings.json)`,
@@ -1346,13 +1350,27 @@ $("exportCsv").addEventListener("click", () => {
 });
 
 // ───────── 리포트 요약 (비공개 저장소 data/reports.json) ─────────
+// 관심 종목을 누르면 그 종목의 요약 하나를 보여 준다
+let watchSel = null;
 function renderReports() {
   const R = window.REPORTS && Array.isArray(window.REPORTS.reports) ? window.REPORTS.reports : [];
+  const btns = [...$("watchList").querySelectorAll("[data-w]")];
+  const list = btns.map(b => b.dataset.w);
+  if (!list.includes(watchSel)) watchSel = list.find(t => R.some(x => x.ticker === t && x.file)) || list[0] || null;
+  btns.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.w === watchSel)));
+  if (!watchSel) { $("reportList").innerHTML = ""; return; }
+  const r = R.find(x => x.ticker === watchSel);
+  const q = M() && M().quotes[watchSel], avg = q && q.stats && q.stats.avg52;
+  const price = q && has(q.price) ? `<div style="margin-top:4px">${esc(q.name || "")} · ${usd(q.price)}${avg > 0 ? ` · 52주 평균 대비 <span class="${sign(q.price - avg)}">${pct((q.price / avg - 1) * 100)}</span>` : ""}</div>` : "";
   const base = gh ? `https://github.com/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/blob/main/` : "";
-  $("reportList").innerHTML = R.map(r => `<div style="margin-top:12px"><strong>${esc(r.ticker)} 리포트 요약</strong> <span class="muted">(${esc(r.checked)} 확인 · ${esc(r.quality)})</span>
-    <ul>${(r.points || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul>
-    ${r.file && base ? `<div class="muted">자세히: <a href="${base}${r.file.split("/").map(encodeURIComponent).join("/")}" target="_blank" rel="noopener">${esc(r.ticker)} 리포트 (비공개 저장소, 로그인 필요)</a> · 전망은 출처 내용을 정리한 것이며 AI의 예측이 아니에요.</div>` : ""}</div>`).join("");
+  const src = r ? (r.sources || []).filter(u => /^https:\/\//.test(u)).map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">출처 ${i + 1}</a>`).join(" · ") : "";
+  $("reportList").innerHTML = `<div style="margin-top:12px"><strong>${tkA(watchSel)} 요약</strong>${r ? ` <span class="muted">(${esc(r.checked)} 확인 · ${esc(r.quality)})</span>` : ""}${price}
+    ${r ? `<ul>${(r.points || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="muted">아직 요약이 없어요. 브리핑을 요청하면 채워요.</p>`}
+    ${src ? `<div class="muted">${src}</div>` : ""}
+    ${r && r.file && base ? `<div class="muted">자세히: <a href="${base}${r.file.split("/").map(encodeURIComponent).join("/")}" target="_blank" rel="noopener">${esc(r.ticker)} 리포트 (비공개 저장소, 로그인 필요)</a></div>` : ""}
+    <div class="muted">회사 발표와 보도를 정리한 것이며 투자 권유가 아니에요.</div></div>`;
 }
+$("watchList").addEventListener("click", e => { const b = e.target.closest("[data-w]"); if (b) { watchSel = b.dataset.w; renderReports(); } });
 
 // ───────── 운용 점검 탭 (운용팀: 조사·분석 직원) ─────────
 // 점검 신호는 투자 권유가 아니라 '사실 기준에 걸렸다'는 표시다. 기준은 분석직원 지시서와 같다.
