@@ -217,6 +217,11 @@
   .pill.watch { background: var(--grid); color: var(--text-secondary); }
   button.wbtn { font: inherit; font-size: 13px; margin: 0 6px 6px 0; padding: 3px 11px; border: 1px solid transparent; cursor: pointer; }
   button.wbtn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: transparent; }
+  .wgrp { display: grid; grid-template-columns: 8em minmax(0, 1fr); gap: 8px; align-items: baseline; }
+  .wgrp > span { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+  .wbiz { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 2px; }
+  .wbiz span { font-size: 13px; border: 1px solid var(--border); border-radius: 6px; padding: 2px 9px; color: var(--text-primary); }
+  @media (max-width: 500px) { .wgrp { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
   .pill.amb { background: var(--bad-bg); color: var(--bad-ink); }
   .report { font-size: 13px; border-radius: 8px; padding: 10px 12px; background: var(--warn-bg); color: var(--warn-ink); margin-bottom: 12px; }
   .report ul { margin: 4px 0 0; padding-left: 18px; }
@@ -1400,6 +1405,15 @@ $("exportCsv").addEventListener("click", () => {
 let watchSel = null;
 function renderReports() {
   const R = window.REPORTS && Array.isArray(window.REPORTS.reports) ? window.REPORTS.reports : [];
+  const all = [...$("watchList").querySelectorAll("[data-w]")];
+  // 분야별로 묶어서 보여 준다 (분야 정보는 요약 자료에 있다)
+  const groups = new Map();
+  all.forEach(b => { const x = R.find(y => y.ticker === b.dataset.w); const g = (x && x.group) || "분야 미확인"; groups.set(g, [...(groups.get(g) || []), b]); });
+  $("watchList").querySelectorAll(".wgrp").forEach(e => e.remove());
+  if (all.length) groups.forEach((items, g) => {
+    const row = document.createElement("div"), label = document.createElement("span"), box = document.createElement("div");
+    row.className = "wgrp"; label.textContent = g; box.append(...items); row.append(label, box); $("watchList").append(row);
+  });
   const btns = [...$("watchList").querySelectorAll("[data-w]")];
   const list = btns.map(b => b.dataset.w);
   if (!list.includes(watchSel)) watchSel = list.find(t => R.some(x => x.ticker === t && x.file)) || list[0] || null;
@@ -1410,7 +1424,9 @@ function renderReports() {
   const price = q && has(q.price) ? `<div style="margin-top:4px">${esc(q.name || "")} · ${usd(q.price)}${avg > 0 ? ` · 52주 평균 대비 <span class="${sign(q.price - avg)}">${pct((q.price / avg - 1) * 100)}</span>` : ""}</div>` : "";
   const base = gh ? `https://github.com/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/blob/main/` : "";
   const src = r ? (r.sources || []).filter(u => /^https:\/\//.test(u)).map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">출처 ${i + 1}</a>`).join(" · ") : "";
-  $("reportList").innerHTML = `<div style="margin-top:12px"><strong>${tkA(watchSel)} 요약</strong>${r ? ` <span class="muted">(${esc(r.checked)} 확인 · ${esc(r.quality)})</span>` : ""}${price}
+  $("reportList").innerHTML = `<div style="margin-top:12px"><strong>${tkA(watchSel)} 요약</strong>${r ? ` <span class="muted">(${esc(r.checked)} 확인 · ${esc(r.quality)})</span>` : ""}
+    ${r && r.sector ? `<div style="margin-top:6px"><b>${esc(r.sector)}</b></div>` : ""}
+    ${r && r.biz ? `<div class="wbiz">${r.biz.map(x => `<span>${esc(x)}</span>`).join("")}</div>` : ""}${price}
     ${r ? `<ul>${(r.points || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="muted">아직 요약이 없어요. 브리핑을 요청하면 채워요.</p>`}
     ${src ? `<div class="muted">${src}</div>` : ""}
     ${r && r.file && base ? `<div class="muted">자세히: <a href="${base}${r.file.split("/").map(encodeURIComponent).join("/")}" target="_blank" rel="noopener">${esc(r.ticker)} 리포트 (비공개 저장소, 로그인 필요)</a></div>` : ""}
