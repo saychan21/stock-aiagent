@@ -88,20 +88,43 @@
   @media (max-width: 900px) { .board { grid-template-columns: 1fr; } }
   .bgrp { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
   .bgrp h4 { margin: 0 0 4px; font-size: 12px; color: var(--text-secondary); font-weight: 600; }
-  .brow { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; padding: 3px 0; font-variant-numeric: tabular-nums; }
+  .brow { display: grid; grid-template-columns: minmax(0, 1fr) auto 5.5em; gap: 8px; font-size: 13px; padding: 3px 0; font-variant-numeric: tabular-nums; }
   .brow b { font-weight: 600; } .brow span.c { min-width: 62px; text-align: right; }
-  .brgrid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
-  .brgrid > .brcard { grid-column: span 2; } .brgrid > .brcard:nth-child(n+4) { grid-column: span 3; }
-  @media (max-width: 1000px) { .brgrid { grid-template-columns: 1fr; } .brgrid > .brcard, .brgrid > .brcard:nth-child(n+4) { grid-column: auto; } }
-  .brcard { border: 1px solid var(--border); border-left-width: 4px; border-radius: 8px; padding: 10px 12px; }
-  .brcard.t-up { border-left-color: var(--pos); } .brcard.t-down { border-left-color: var(--neg); } .brcard.t-flat { border-left-color: var(--text-secondary); }
-  .brcard h4 { margin: 0 0 6px; font-size: 14px; }
-  .brcard ul, .brbottom ul { margin: 0; padding-left: 16px; font-size: 13px; line-height: 1.6; }
-  .brbottom { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
-  @media (max-width: 900px) { .brbottom { grid-template-columns: 1fr; } }
-  .brbottom > div { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
-  .brbottom h3 { margin: 0 0 6px; color: var(--text-primary); font-size: 14px; }
-  .brcal li.mine { font-weight: 600; }
+  /* 시장 브리핑: 핵심 → 내 주식 → 주제별 → 일정 순서. 제목은 굵게, 설명은 아래 작은 글 */
+  .brsum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 8px 0 14px; padding: 0; list-style: none; counter-reset: n; }
+  .brsum li { counter-increment: n; background: var(--grid); border-radius: 10px; padding: 12px 14px; }
+  .brsum li::before { content: counter(n); display: block; font-size: 12px; font-weight: 700; color: var(--accent); margin-bottom: 2px; }
+  .brsum b { display: block; font-size: 17px; line-height: 1.45; }
+  .brsum span { display: block; font-size: 13px; color: var(--text-secondary); margin-top: 4px; line-height: 1.55; }
+  .brh { margin: 22px 0 8px; font-size: 16px; color: var(--text-primary); }
+  .brme { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; border: 2px solid var(--accent); border-radius: 12px; padding: 16px; }
+  .brval .big { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .brval .delta { font-size: 18px; font-weight: 700; }
+  .brmv { display: grid; grid-template-columns: 56px minmax(0, 1fr) 76px; gap: 8px; align-items: center; font-size: 13px; padding: 3px 0; font-variant-numeric: tabular-nums; }
+  .brmv i { height: 8px; border-radius: 4px; background: currentColor; min-width: 2px; }
+  .brmv span:last-child { text-align: right; }
+  .britems { margin: 0; padding: 0; list-style: none; }
+  .britems li { padding: 8px 0; border-top: 1px solid var(--border); }
+  .britems li:first-child { border-top: 0; padding-top: 0; }
+  .britems b { display: block; font-size: 15px; line-height: 1.5; }
+  .britems span { display: block; font-size: 13.5px; color: var(--text-secondary); line-height: 1.6; }
+  #brCards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .brsec { border: 1px solid var(--border); border-top: 4px solid var(--text-secondary); border-radius: 10px; padding: 12px 16px; }
+  .brsec h4 { margin: 0 0 10px; font-size: 13px; color: var(--text-secondary); }
+  .brsec h4 small { font-weight: 400; margin-left: 8px; }
+  .brsec:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .brsec.t-up { border-top-color: var(--pos); } .brsec.t-down { border-top-color: var(--neg); }
+  .brcal { margin: 0; padding: 0; list-style: none; }
+  .brcal > li { display: grid; grid-template-columns: 11em minmax(0, 1fr); gap: 16px; padding: 8px 0; border-top: 1px solid var(--border); font-size: 14px; }
+  .brcal time { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .brcal time small { font-weight: 400; color: var(--text-secondary); margin-left: 6px; }
+  .brcal div div { padding: 1px 0; }
+  .brcal .mine { font-weight: 700; color: var(--accent); }
+  @media (max-width: 800px) {
+    .brsum, .brme, #brCards { grid-template-columns: minmax(0, 1fr); }
+    .brcal > li { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    .brval .big { font-size: 24px; }
+  }
   .foot { font-size: 12px; margin: 10px 0 0; }
   .desk:not(.full) .ext { display: none; }
   .tklist { position: fixed; z-index: 20; width: min(440px, calc(100vw - 8px)); max-height: 360px; overflow-y: auto; overscroll-behavior: contain; background: var(--surface-1); border: 1px solid var(--border);
@@ -284,12 +307,15 @@
     <div class="rhead"><h2>시장 브리핑</h2><span class="mood" id="brMood"></span><span class="muted" id="brDate"></span></div>
     <p class="muted" id="brEmpty" hidden>아직 브리핑이 없어요. “비서, 오늘 시장 브리핑해 줘”라고 말하면 만들어 드려요.</p>
     <div id="brBody">
+      <ol class="brsum" id="brSum"></ol>
+      <h3 class="brh">내 포트폴리오</h3>
+      <div class="brme"><div class="brval" id="brVal"></div><ul class="britems" id="brMine"></ul></div>
+      <h3 class="brh">시장 숫자</h3>
       <div class="board" id="brBoard"></div>
-      <div class="brgrid" id="brCards"></div>
-      <div class="brbottom">
-        <div class="brmine"><h3>내 포트폴리오와 연결</h3><ul id="brMine"></ul></div>
-        <div class="brcal"><h3>다가오는 일정</h3><ul id="brCal"></ul></div>
-      </div>
+      <h3 class="brh">무슨 일이 있었나</h3>
+      <div id="brCards"></div>
+      <h3 class="brh">다가오는 일정</h3>
+      <ul class="brcal" id="brCal"></ul>
       <p class="muted foot" id="brFoot"></p>
     </div>
   </section>
@@ -922,15 +948,35 @@ function renderBriefing() {
   $("brBoard").innerHTML = mk.length ? GR.map(([g, t]) => `<div class="bgrp"><h4>${t}</h4>${mk.filter(m => m.group === g && has(m.value)).map(m =>
       `<div class="brow" title="1개월 ${m.r1m === null || m.r1m === undefined ? "−" : m.r1m.toFixed(1) + "%"} · 1년 ${m.r1y === null || m.r1y === undefined ? "−" : m.r1y.toFixed(1) + "%"} · ${esc(m.date || "")}${m.stale ? " · 이전 값" : ""}"><span>${esc(m.name)}</span><span><b>${fmt(m)}</b></span><span class="c ${sign(m.chg)}">${ch(m.chg)}</span></div>`).join("")}</div>`).join("")
     : `<p class="muted">지수 숫자는 다음 시세 갱신 때 들어와요.</p>`;
+  // 항목은 {h: 제목, d: 설명}. 예전 자료(글 한 줄)는 제목만 보여 준다
+  const item = x => typeof x === "string" ? `<li><b>${esc(x)}</b></li>` : `<li><b>${esc(x.h)}</b>${x.d ? `<span>${esc(x.d)}</span>` : ""}</li>`;
+  const sum = B.summary && B.summary.length ? B.summary : B.headline ? [B.headline] : [];
+  $("brSum").innerHTML = sum.map(item).join(""); $("brSum").hidden = !sum.length;
+  const v = B.value;
+  $("brVal").hidden = !v;
+  if (v) {
+    const d = v.now - v.prev, md = x => String(x || "").slice(5).replace("-", "/");
+    const mx = Math.max(1, ...(v.movers || []).map(m => Math.abs(m[1])));
+    $("brVal").innerHTML = `<div class="muted">평가액 ${esc(md(v.prevDate))} → ${esc(md(v.date))}</div>
+      <div class="big">${usd(v.prev)} → ${usd(v.now)}</div>
+      <div class="delta ${sign(d)}">${d > 0 ? "▲" : d < 0 ? "▼" : ""} ${usd(Math.abs(d))} (${pct(d / v.prev * 100)})</div>
+      ${has(v.index) ? `<div class="muted">같은 날 ${esc(v.indexName || "시장")} ${pct(v.index)}</div>` : ""}
+      <div class="muted" style="margin:12px 0 4px">평가액을 가장 많이 움직인 종목</div>
+      ${(v.movers || []).map(([t, x]) => `<div class="brmv ${sign(x)}"><span>${tkA(t)}</span><span><i style="display:block;width:${Math.abs(x) / mx * 100}%"></i></span><span>${x > 0 ? "+" : "−"}${usd(Math.abs(x))}</span></div>`).join("")}`;
+  }
   const secs = B.sections || [
     { title: "거시경제", tone: "flat", lines: B.macro || [] },
     { title: "보유 종목 뉴스", tone: "flat", lines: (B.holdings || []).map(([t, x]) => `${t} ${x}`) }];
-  $("brCards").innerHTML = secs.map(c => `<div class="brcard t-${esc(c.tone || "flat")}"><h4>${esc(c.title)}</h4><ul>${(c.lines || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`).join("");
-  $("brMine").innerHTML = (B.myPortfolio || []).map(x => `<li>${esc(x)}</li>`).join("") || `<li class="muted">없음</li>`;
-  const today = new Date().toISOString().slice(0, 10);
-  const cal = (B.calendar || []).filter(c => c.date >= today);
-  $("brCal").innerHTML = cal.length ? cal.map(c => `<li class="${c.mine ? "mine" : ""}">${esc(c.date.slice(5).replace("-", "/"))} ${esc(c.what)}${c.mine ? " · 내 종목" : ""}</li>`).join("")
-    : (B.watch || []).map(x => `<li>${esc(x)}</li>`).join("") || `<li class="muted">없음</li>`;
+  $("brCards").innerHTML = secs.map(c => `<div class="brsec t-${esc(c.tone || "flat")}"><h4>${esc(c.title)}${c.sub ? `<small>${esc(c.sub)}</small>` : ""}</h4><ul class="britems">${(c.items || c.lines || []).map(item).join("")}</ul></div>`).join("");
+  $("brMine").innerHTML = (B.myPortfolio || []).map(item).join("") || `<li class="muted">없음</li>`;
+  const kst = d => d.toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
+  const today = kst(new Date());
+  const days = new Map();
+  (B.calendar || []).filter(c => c.date >= today).forEach(c => days.set(c.date, [...(days.get(c.date) || []), c]));
+  $("brCal").innerHTML = days.size ? [...days].map(([d, list]) => {
+    const n = Math.round((Date.parse(d) - Date.parse(today)) / 86400000);
+    return `<li><time>${esc(d.slice(5).replace("-", "/"))} (${"일월화수목금토"[new Date(d + "T00:00:00Z").getUTCDay()]})<small>${n === 0 ? "오늘" : n === 1 ? "내일" : n + "일 뒤"}</small></time><div>${list.map(c => `<div class="${c.mine ? "mine" : ""}">${esc(c.what)}${c.mine ? " · 내 종목" : ""}</div>`).join("")}</div></li>`;
+  }).join("") : (B.watch || []).map(x => `<li>${esc(x)}</li>`).join("") || `<li class="muted">없음</li>`;
   const link = !B.file ? "" : /^https?:/.test(B.file) ? B.file : gh ? `https://github.com/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/blob/main/${B.file.split("/").map(encodeURIComponent).join("/")}` : "";
   $("brFoot").innerHTML = `${esc(B.quality || "")}${link ? ` · <a href="${esc(link)}" target="_blank" rel="noopener">전체 브리핑과 출처 보기</a>` : ""} · 정보 정리이며 매수·매도 권유가 아니에요. 새 브리핑은 “비서, 오늘 시장 브리핑해 줘”.`;
 }
